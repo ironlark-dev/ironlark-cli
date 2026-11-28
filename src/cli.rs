@@ -50,6 +50,7 @@ pub enum Command {
 #[derive(Debug, Subcommand)]
 pub enum ToolCommand {
     /// Replace this copy with the newest release, once its BLAKE3 checksum matches.
+    #[command(after_help = update::PLACE_HELP)]
     Update,
 
     /// Print the script a shell runs to complete commands, options and values.

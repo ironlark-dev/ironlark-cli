@@ -25,6 +25,10 @@ pub fn verified(listing: &str, file: &str, bytes: &[u8]) -> Result<(), Fault> {
     })
 }
 
+pub fn lists(listing: &str, file: &str) -> bool {
+    listed(listing, file).is_some()
+}
+
 fn listed<'a>(listing: &'a str, file: &str) -> Option<&'a str> {
     listing.lines().find_map(|line| {
         let (hash, name) = line.split_once(char::is_whitespace)?;

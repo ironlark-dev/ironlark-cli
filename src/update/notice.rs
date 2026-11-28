@@ -1,6 +1,7 @@
 use std::io::{self, IsTerminal};
 use std::path::{Path, PathBuf};
-use std::thread::{self, JoinHandle};
+use std::sync::mpsc::{self, Receiver};
+use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use semver::Version;
@@ -11,6 +12,10 @@ use crate::files;
 
 const EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 const TIMEOUT: Duration = Duration::from_secs(5);
+/// How long a finished command waits for a lookup still under way, on the one run a day that makes one.
+const GRACE: Duration = Duration::from_millis(1500);
+/// A lookup cut short anyway is tried again after this, not on every run.
+const RETRY: Duration = Duration::from_secs(60 * 60);
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct Checked {
@@ -20,30 +25,47 @@ struct Checked {
 
 pub struct Notice {
     cache: PathBuf,
-    lookup: Option<JoinHandle<()>>,
+    lookup: Option<Receiver<()>>,
 }
 
 impl Notice {
+    /// Only a copy `self update` would replace hears of a newer release.
     pub fn start(enabled: bool) -> Option<Self> {
-        let ours = std::env::current_exe()
-            .and_then(std::fs::canonicalize)
-            .is_ok_and(|exe| super::replaceable(&exe));
-        if !enabled || !ours || !io::stderr().is_terminal() {
+        if !enabled || !io::stderr().is_terminal() {
             return None;
         }
+        let exe = std::env::current_exe()
+            .and_then(std::fs::canonicalize)
+            .ok()?;
+        if super::judge(&exe) != super::Installation::Ours {
+            return None;
+        }
+        super::sweep(&exe);
         let cache = dirs::cache_dir()?.join("ironlark").join("cli-update.toml");
-        let lookup = due(&read(&cache), now()).then(|| {
+        let checked = read(&cache);
+        let lookup = due(&checked, now()).then(|| {
+            let retry_at = now().saturating_sub(EVERY.as_secs() - RETRY.as_secs());
+            write(
+                &cache,
+                &Checked {
+                    at: retry_at,
+                    latest: checked.latest,
+                },
+            );
             let path = cache.clone();
-            thread::spawn(move || look_up(&path))
+            let (done, finished) = mpsc::channel();
+            thread::spawn(move || {
+                look_up(&path);
+                let _ = done.send(());
+            });
+            finished
         });
         Some(Self { cache, lookup })
     }
 
     pub fn show(self) {
-        if let Some(lookup) = self.lookup
-            && lookup.is_finished()
-        {
-            let _ = lookup.join();
+        if let Some(lookup) = self.lookup {
+            let _ = lookup.recv_timeout(GRACE);
         }
         if let Some(latest) = newer(&read(&self.cache)) {
             eprintln!(
@@ -57,8 +79,11 @@ fn look_up(cache: &Path) {
     let latest = Release::latest(TIMEOUT)
         .ok()
         .map(|release| release.version.to_string());
-    let checked = Checked { at: now(), latest };
-    if let Ok(text) = toml::to_string(&checked) {
+    write(cache, &Checked { at: now(), latest });
+}
+
+fn write(cache: &Path, checked: &Checked) {
+    if let Ok(text) = toml::to_string(checked) {
         let _ = files::write_file(cache, text.as_bytes());
     }
 }
@@ -114,6 +139,23 @@ mod tests {
         assert!(offered(RUNNING).is_none());
         assert!(offered("0.0.1").is_none());
         assert!(offered("not a version").is_none());
+    }
+
+    #[test]
+    fn a_lookup_that_never_answers_is_not_repeated_within_a_day() {
+        let dir = match tempfile::TempDir::new() {
+            Ok(dir) => dir,
+            Err(error) => panic!("{error}"),
+        };
+        let cache = dir.path().join("cli-update.toml");
+        write(
+            &cache,
+            &Checked {
+                at: now(),
+                latest: None,
+            },
+        );
+        assert!(!due(&read(&cache), now()));
     }
 
     #[test]
