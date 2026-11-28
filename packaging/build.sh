@@ -23,9 +23,9 @@ cp "${here}/../LICENSE" "${shared}/LICENSE"
 for pair in amd64:x86_64 arm64:aarch64; do
   arch=${pair%%:*}
   install -m 0755 "$(binary "${pair##*:}")" "${shared}/ironlark-cli"
-  for packager in deb rpm apk; do
+  for packager in deb rpm apk archlinux; do
     (cd "${shared}" && ARCH=${arch} VERSION=${version} \
       nfpm package --config "${here}/nfpm.yaml" --packager "${packager}" --target "${dist}/" > /dev/null)
   done
 done
-ls "${dist}"/*.deb "${dist}"/*.rpm "${dist}"/*.apk
+ls "${dist}"/*.deb "${dist}"/*.rpm "${dist}"/*.apk "${dist}"/*.pkg.tar.zst

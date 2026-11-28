@@ -30,6 +30,9 @@ contents:
   - src: ./completions/_ironlark-cli
     dst: /usr/share/zsh/site-functions/_ironlark-cli
     packager: apk
+  - src: ./completions/_ironlark-cli
+    dst: /usr/share/zsh/site-functions/_ironlark-cli
+    packager: archlinux
   - src: ./completions/ironlark-cli.fish
     dst: /usr/share/fish/vendor_completions.d/ironlark-cli.fish
   - src: ./LICENSE
