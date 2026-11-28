@@ -1,17 +1,58 @@
-use clap::CommandFactory;
 use clap_complete::env::Shells;
 use clap_complete::{CompleteEnv, Shell};
 
-use crate::cli::Cli;
 use crate::error::Result;
-use crate::output;
+use crate::{help, output};
 
 const VARIABLE: &str = "COMPLETE";
 const BIN: &str = env!("CARGO_PKG_NAME");
 
+/// The one line each shell needs once; the readme and the docs repeat these exactly.
+pub const SETUP: [(&str, &str); 5] = [
+    (
+        "bash",
+        r#"echo 'eval "$(ironlark-cli self completion bash)"' >> ~/.bashrc"#,
+    ),
+    (
+        "zsh",
+        r#"echo 'eval "$(ironlark-cli self completion zsh)"' >> ~/.zshrc"#,
+    ),
+    (
+        "fish",
+        "mkdir -p ~/.config/fish/completions; echo 'ironlark-cli self completion fish | source' > ~/.config/fish/completions/ironlark-cli.fish",
+    ),
+    (
+        "PowerShell",
+        "if (!(Test-Path $PROFILE)) { New-Item -Force $PROFILE | Out-Null }; Add-Content $PROFILE 'ironlark-cli self completion powershell | Out-String | Invoke-Expression'",
+    ),
+    (
+        "elvish",
+        "mkdir -p ~/.config/elvish; echo 'eval (ironlark-cli self completion elvish | slurp)' >> ~/.config/elvish/rc.elv",
+    ),
+];
+
+pub const POWERSHELL_POLICY: &str = "Set-ExecutionPolicy -Scope CurrentUser RemoteSigned";
+
+/// Without `compinit` a plain zsh has no `compdef`, and the registration would fail.
+const ZSH_GUARD: &str = "(( $+functions[compdef] )) || { autoload -Uz compinit && compinit }\n";
+
+pub fn setup_help() -> String {
+    let mut text = String::from(
+        "To turn completion on, run the line for your shell once. Every shell started after it completes commands, options and their values.\n",
+    );
+    for (shell, line) in SETUP {
+        for piece in ["\n", shell, ":\n  ", line, "\n"] {
+            text.push_str(piece);
+        }
+    }
+    text.push_str("\nWindows PowerShell 5.1 runs no profile until you allow it, once:\n  ");
+    text.push_str(POWERSHELL_POLICY);
+    text
+}
+
 /// Answers the shell's request for candidates, when this run is one, and exits.
 pub fn answer_if_asked() {
-    CompleteEnv::with_factory(Cli::command)
+    CompleteEnv::with_factory(help::command)
         .var(VARIABLE)
         .completer(BIN)
         .complete();
@@ -28,6 +69,9 @@ fn registration(shell: Shell) -> Result<Vec<u8>> {
         .completer(&name)
         .ok_or_else(|| anyhow::anyhow!("no completion for {name}"))?;
     let mut script = Vec::new();
+    if shell == Shell::Zsh {
+        script.extend_from_slice(ZSH_GUARD.as_bytes());
+    }
     completer
         .write_registration(VARIABLE, BIN, BIN, BIN, &mut script)
         .map_err(anyhow::Error::new)?;
@@ -46,7 +90,7 @@ mod tests {
             .map(Into::into)
             .collect();
         let index = args.len() - 1;
-        clap_complete::engine::complete(&mut Cli::command(), args, index, None)
+        clap_complete::engine::complete(&mut help::command(), args, index, None)
             .map(|found| {
                 found
                     .into_iter()
@@ -62,6 +106,12 @@ mod tests {
         for command in ["create", "build", "check"] {
             assert!(
                 candidates("mod ").contains(&command.to_string()),
+                "{command}"
+            );
+        }
+        for command in ["update", "completion", "manual"] {
+            assert!(
+                candidates("self ").contains(&command.to_string()),
                 "{command}"
             );
         }
@@ -82,10 +132,26 @@ mod tests {
     }
 
     #[test]
-    fn every_shell_has_a_registration() {
+    fn every_shell_has_a_registration_and_a_setup_line() {
         for shell in Shell::value_variants() {
             let script = registration(*shell).unwrap_or_default();
             assert!(String::from_utf8_lossy(&script).contains(BIN), "{shell}");
+            let named = shell.to_string();
+            assert!(
+                SETUP
+                    .iter()
+                    .any(|(_, line)| line.contains(&format!("self completion {named}"))),
+                "{shell}"
+            );
         }
+    }
+
+    #[test]
+    fn the_readme_carries_every_setup_line() {
+        let readme = include_str!("../../README.md");
+        for (shell, line) in SETUP {
+            assert!(readme.contains(line), "{shell}: {line}");
+        }
+        assert!(readme.contains(POWERSHELL_POLICY));
     }
 }

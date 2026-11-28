@@ -4,6 +4,7 @@ mod commands;
 mod config;
 mod error;
 mod files;
+mod help;
 mod language;
 mod logger;
 mod mods;
@@ -15,7 +16,7 @@ mod update;
 
 use std::process::ExitCode;
 
-use clap::Parser;
+use clap::FromArgMatches;
 
 use crate::cli::{Cli, Command};
 use crate::run::Run;
@@ -23,7 +24,10 @@ use crate::run::Run;
 fn main() -> ExitCode {
     commands::completion::answer_if_asked();
 
-    let cli = match Cli::try_parse() {
+    let cli = match help::command()
+        .try_get_matches()
+        .and_then(|matches| Cli::from_arg_matches(&matches))
+    {
         Ok(cli) => cli,
         Err(complaint) => return usage(&complaint),
     };

@@ -99,17 +99,59 @@ where the SDK checks the code against `mod.toml`.
 
 ## Shell completion
 
-`ironlark-cli self completion <SHELL>` prints what a shell sources to complete
-commands, options and their values. Sourcing it at every shell start keeps it in
-step with the installed version.
+Run the line for your shell once; every shell started after it completes
+commands, options and their values. `ironlark-cli self completion --help` prints
+the same lines.
 
-| Shell | Add to |
-|---|---|
-| bash | `~/.bashrc`: `source <(ironlark-cli self completion bash)` |
-| zsh | `~/.zshrc`, after `compinit`: `source <(ironlark-cli self completion zsh)` |
-| fish | `~/.config/fish/config.fish`: `ironlark-cli self completion fish \| source` |
-| PowerShell | `$PROFILE`: `ironlark-cli self completion powershell \| Out-String \| Invoke-Expression` |
-| elvish | `~/.config/elvish/rc.elv`: `eval (ironlark-cli self completion elvish \| slurp)` |
+bash:
+
+```sh
+echo 'eval "$(ironlark-cli self completion bash)"' >> ~/.bashrc
+```
+
+zsh:
+
+```sh
+echo 'eval "$(ironlark-cli self completion zsh)"' >> ~/.zshrc
+```
+
+fish:
+
+```fish
+mkdir -p ~/.config/fish/completions; echo 'ironlark-cli self completion fish | source' > ~/.config/fish/completions/ironlark-cli.fish
+```
+
+PowerShell:
+
+```powershell
+if (!(Test-Path $PROFILE)) { New-Item -Force $PROFILE | Out-Null }; Add-Content $PROFILE 'ironlark-cli self completion powershell | Out-String | Invoke-Expression'
+```
+
+Windows PowerShell 5.1 runs no profile until you allow it, once:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
+
+elvish:
+
+```sh
+mkdir -p ~/.config/elvish; echo 'eval (ironlark-cli self completion elvish | slurp)' >> ~/.config/elvish/rc.elv
+```
+
+## Manual pages
+
+On Linux and macOS, write a page for every command where `man` looks, then read
+any of them:
+
+```sh
+ironlark-cli self manual ~/.local/share/man/man1
+man ironlark-cli
+man ironlark-cli-mod-create
+```
+
+Every `--help` ends with a link to the same command in the
+[reference](https://docs.ironlark.net/reference/cli/).
 
 ## Configuration
 
