@@ -15,7 +15,7 @@ clap = { version = "4.6.10", features = ["derive"] }
 # The editor and password prompts would pull in tempfile and zeroize.
 dialoguer = { version = "0.12.0", default-features = false }
 dirs = "7.0.0"
-protox = "0.9.1"
+protox = "0.10.0"
 semver = "1.0.28"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
