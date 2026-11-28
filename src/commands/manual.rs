@@ -8,7 +8,7 @@ use roff::{Roff, roman};
 use crate::error::Result;
 use crate::{files, help, output};
 
-pub const SETUP_HELP: &str = "On Linux and macOS, `man` finds pages written beside a directory on your PATH:\n  ironlark-cli self manual ~/.local/share/man/man1\n  man ironlark-cli";
+pub const SETUP_HELP: &str = "The Linux packages and Nix install the pages already. For another copy, on Linux and macOS, `man` reads ~/.local/share/man when ~/.local/bin is on your PATH:\n  ironlark-cli self manual ~/.local/share/man/man1\n  man ironlark-cli";
 
 pub fn write(directory: &Path) -> Result<()> {
     for (name, page) in pages()? {

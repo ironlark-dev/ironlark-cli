@@ -16,8 +16,8 @@ The Ironlark command-line tool. Today it creates, builds and checks mods.
 
 ## Install
 
-On Debian, Ubuntu, Fedora, openSUSE and Alpine, install the package from the
-[latest release](https://github.com/ironlark-dev/ironlark-cli/releases/latest)
+On Debian, Ubuntu, Fedora, openSUSE, Alpine and Arch Linux, install the package
+from the [latest release](https://github.com/ironlark-dev/ironlark-cli/releases/latest)
 (`arm64`/`aarch64` in place of `amd64`/`x86_64` on ARM). It also installs the
 completion for bash, zsh and fish and a manual page for every command:
 
@@ -25,13 +25,14 @@ completion for bash, zsh and fish and a manual page for every command:
 sudo apt install ./ironlark-cli_<version>_amd64.deb
 sudo dnf install ./ironlark-cli-<version>-1.x86_64.rpm
 sudo apk add --allow-untrusted ./ironlark-cli_<version>_x86_64.apk
+sudo pacman -U ./ironlark-cli-<version>-1-x86_64.pkg.tar.zst
 ```
 
 These packages come from the release page, not a repository, so a newer
 version is installed the same way.
 
-With Nix, the flake in this repository builds it, with completion and manual
-pages:
+With Nix (flakes enabled), the flake in this repository builds it, with
+completion and manual pages:
 
 ```sh
 nix profile install github:ironlark-dev/ironlark-cli
@@ -166,8 +167,8 @@ mkdir -p ~/.config/elvish; echo 'eval (ironlark-cli self completion elvish | slu
 ## Manual pages
 
 The Linux packages and Nix install a manual page for every command. For any
-other copy, on Linux and macOS, write the pages where `man`
-looks, then read any of them:
+other copy, on Linux and macOS, write the pages where `man` looks, then read
+any of them:
 
 ```sh
 ironlark-cli self manual ~/.local/share/man/man1
@@ -201,7 +202,7 @@ turn the diagnostics up and down.
 | 0 | done |
 | 1 | refused: something the caller can fix, named in the message |
 | 2 | the tool failed |
-| 3 | the platform could not be reached; a retry may succeed |
+| 3 | the network or the release server could not be reached; a retry may succeed |
 
 ## Update
 

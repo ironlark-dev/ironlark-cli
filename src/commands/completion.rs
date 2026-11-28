@@ -45,7 +45,7 @@ const ZSH_REGISTRATION: &str = "compdef _clap_dynamic_completer_ironlark_cli iro
 
 pub fn setup_help() -> String {
     let mut text = String::from(
-        "To turn completion on, run the line for your shell once. Every shell started after it completes commands, options and their values.\n",
+        "The Linux packages and Nix turn completion on for bash, zsh and fish already. Otherwise, run the line for your shell once; every shell started after it completes commands, options and their values.\n",
     );
     for (shell, line) in SETUP {
         for piece in ["\n", shell, ":\n  ", line, "\n"] {
