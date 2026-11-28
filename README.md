@@ -16,20 +16,10 @@ The Ironlark command-line tool. Today it creates, builds and checks mods.
 
 ## Install
 
-A package manager installs the completion and the manual pages too, and keeps
-the tool current.
-
-| System | Command |
-|---|---|
-| macOS, Linux (Homebrew) | `brew install ironlark-dev/tap/ironlark-cli` |
-| Windows (winget) | `winget install Ironlark.IronlarkCli` |
-| Windows (Scoop) | `scoop bucket add ironlark https://github.com/ironlark-dev/scoop-bucket` then `scoop install ironlark/ironlark-cli` |
-| Arch Linux (AUR) | `ironlark-cli-bin`, with any AUR helper: `yay -S ironlark-cli-bin` |
-| Nix | `nix profile install github:ironlark-dev/ironlark-cli` |
-
-Debian, Ubuntu, Fedora, openSUSE and Alpine install the package from the
+On Debian, Ubuntu, Fedora, openSUSE and Alpine, install the package from the
 [latest release](https://github.com/ironlark-dev/ironlark-cli/releases/latest)
-(`arm64`/`aarch64` in place of `amd64`/`x86_64` on ARM):
+(`arm64`/`aarch64` in place of `amd64`/`x86_64` on ARM). It also installs the
+completion for bash, zsh and fish and a manual page for every command:
 
 ```sh
 sudo apt install ./ironlark-cli_<version>_amd64.deb
@@ -40,7 +30,14 @@ sudo apk add --allow-untrusted ./ironlark-cli_<version>_x86_64.apk
 These packages come from the release page, not a repository, so a newer
 version is installed the same way.
 
-Without a package manager, download the archive for your platform from the
+With Nix, the flake in this repository builds it, with completion and manual
+pages:
+
+```sh
+nix profile install github:ironlark-dev/ironlark-cli
+```
+
+Anywhere else, download the archive for your platform from the
 [latest release](https://github.com/ironlark-dev/ironlark-cli/releases/latest)
 and put `ironlark-cli` in `~/.local/bin`, or on Windows in
 `%LOCALAPPDATA%\Programs\ironlark-cli`. A copy there updates itself with
@@ -125,8 +122,8 @@ where the SDK checks the code against `mod.toml`.
 
 ## Shell completion
 
-Homebrew, the AUR, Nix and the Linux packages set up completion for bash, zsh
-and fish. Otherwise, and for PowerShell, run the line for your shell once;
+The Linux packages and Nix set up completion for bash, zsh and fish.
+Otherwise, and for PowerShell, run the line for your shell once;
 every shell started after it completes commands, options and their values.
 `ironlark-cli self completion --help` prints the same lines.
 
@@ -168,8 +165,8 @@ mkdir -p ~/.config/elvish; echo 'eval (ironlark-cli self completion elvish | slu
 
 ## Manual pages
 
-Homebrew, the AUR, Nix and the Linux packages install a manual page for every
-command. For any other copy, on Linux and macOS, write the pages where `man`
+The Linux packages and Nix install a manual page for every command. For any
+other copy, on Linux and macOS, write the pages where `man`
 looks, then read any of them:
 
 ```sh
@@ -208,7 +205,7 @@ turn the diagnostics up and down.
 
 ## Update
 
-A copy from a package manager updates with that package manager.
+A copy from a package or Nix updates the way it was installed.
 
 A copy put by hand in `~/.local/bin/ironlark-cli`, or on Windows in
 `%LOCALAPPDATA%\Programs\ironlark-cli\ironlark-cli.exe`, updates itself:

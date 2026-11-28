@@ -10,7 +10,7 @@ use crate::update::{self, Installation, RUNNING, Release, ReleaseFault, Swap};
 const LOOKUP: Duration = Duration::from_secs(15);
 const DOWNLOAD: Duration = Duration::from_secs(300);
 
-pub const PLACE_HELP: &str = "It replaces only the copy at ~/.local/bin/ironlark-cli, or on Windows at %LOCALAPPDATA%\\Programs\\ironlark-cli\\ironlark-cli.exe, where the install guide puts it. Any other copy, from Homebrew, Scoop, winget, Nix, a system package or a place of your own, is left alone, and the refusal says how to update it.";
+pub const PLACE_HELP: &str = "It replaces only the copy at ~/.local/bin/ironlark-cli, or on Windows at %LOCALAPPDATA%\\Programs\\ironlark-cli\\ironlark-cli.exe, where the install guide puts it. Any other copy, from a package manager or a place of your own, is left alone, and the refusal says how to update it.";
 
 pub fn run(run: &Run) -> Result<()> {
     let exe = std::env::current_exe()
