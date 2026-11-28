@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - *(release)* an Arch Linux package beside the deb, rpm and apk
-- deb, rpm and apk in every release, recipes for Homebrew, Scoop and the AUR, winget updates, and a Nix flake
+- deb, rpm and apk in every release, and a Nix flake that builds from source
 - the zsh completion also loads from a completion directory, as packages install it
 - every help page leads on, man pages for every command, and completion set up in one line
 - complete commands, options and their values in bash, zsh, fish, PowerShell and elvish
