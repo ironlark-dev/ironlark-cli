@@ -44,11 +44,10 @@ impl Notice {
         let cache = dirs::cache_dir()?.join("ironlark").join("cli-update.toml");
         let checked = read(&cache);
         let lookup = due(&checked, now()).then(|| {
-            let retry_at = now().saturating_sub(EVERY.as_secs() - RETRY.as_secs());
             write(
                 &cache,
                 &Checked {
-                    at: retry_at,
+                    at: retry_from(now()),
                     latest: checked.latest,
                 },
             );
@@ -86,6 +85,11 @@ fn write(cache: &Path, checked: &Checked) {
     if let Ok(text) = toml::to_string(checked) {
         let _ = files::write_file(cache, text.as_bytes());
     }
+}
+
+/// The time to record before a lookup, so one cut short is due again after `RETRY`.
+const fn retry_from(now: u64) -> u64 {
+    now.saturating_sub(EVERY.as_secs() - RETRY.as_secs())
 }
 
 const fn due(checked: &Checked, now: u64) -> bool {
@@ -142,20 +146,15 @@ mod tests {
     }
 
     #[test]
-    fn a_lookup_that_never_answers_is_not_repeated_within_a_day() {
-        let dir = match tempfile::TempDir::new() {
-            Ok(dir) => dir,
-            Err(error) => panic!("{error}"),
+    fn a_lookup_cut_short_is_tried_again_after_an_hour_not_on_every_run() {
+        let started = 1_000_000;
+        let checked = Checked {
+            at: retry_from(started),
+            latest: None,
         };
-        let cache = dir.path().join("cli-update.toml");
-        write(
-            &cache,
-            &Checked {
-                at: now(),
-                latest: None,
-            },
-        );
-        assert!(!due(&read(&cache), now()));
+        assert!(!due(&checked, started));
+        assert!(!due(&checked, started + RETRY.as_secs() - 1));
+        assert!(due(&checked, started + RETRY.as_secs()));
     }
 
     #[test]
