@@ -7,12 +7,13 @@ cargo-deny = "0.22.2"
 "github:BLAKE3-team/BLAKE3" = { version = "1.8.8", bin = "b3sum" }
 zig = "0.17.1"
 "github:rust-cross/cargo-zigbuild" = "0.24.1"
+nfpm = "2.49.0"
 
 [tasks."validate:workflows"]
 description = "Audit the workflows and their shell"
 run = """
 zizmor --persona pedantic --offline .github/workflows/
-shellcheck image/*.sh
+shellcheck image/*.sh packaging/*.sh
 actionlint -shellcheck= -ignore 'is not following the format "owner/repo'
 python3 - <<'PY'
 import yaml, subprocess, sys, tempfile, glob

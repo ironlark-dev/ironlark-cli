@@ -1,0 +1,37 @@
+{
+    "version": "@VERSION@",
+    "description": "The Ironlark command-line tool",
+    "homepage": "https://docs.ironlark.net/start/cli/",
+    "license": "Apache-2.0",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/ironlark-dev/ironlark-cli/releases/download/v@VERSION@/ironlark-cli-@VERSION@-x86_64-pc-windows-msvc.zip",
+            "hash": "@SHA256_WINDOWS_X86_64@",
+            "extract_dir": "ironlark-cli-@VERSION@-x86_64-pc-windows-msvc"
+        },
+        "arm64": {
+            "url": "https://github.com/ironlark-dev/ironlark-cli/releases/download/v@VERSION@/ironlark-cli-@VERSION@-aarch64-pc-windows-msvc.zip",
+            "hash": "@SHA256_WINDOWS_AARCH64@",
+            "extract_dir": "ironlark-cli-@VERSION@-aarch64-pc-windows-msvc"
+        }
+    },
+    "bin": "ironlark-cli.exe",
+    "checkver": {
+        "github": "https://github.com/ironlark-dev/ironlark-cli"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/ironlark-dev/ironlark-cli/releases/download/v$version/ironlark-cli-$version-x86_64-pc-windows-msvc.zip",
+                "extract_dir": "ironlark-cli-$version-x86_64-pc-windows-msvc"
+            },
+            "arm64": {
+                "url": "https://github.com/ironlark-dev/ironlark-cli/releases/download/v$version/ironlark-cli-$version-aarch64-pc-windows-msvc.zip",
+                "extract_dir": "ironlark-cli-$version-aarch64-pc-windows-msvc"
+            }
+        },
+        "hash": {
+            "url": "$baseurl/SHA256SUMS"
+        }
+    }
+}

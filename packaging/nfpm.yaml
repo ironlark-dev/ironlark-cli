@@ -1,0 +1,39 @@
+name: ironlark-cli
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+section: devel
+priority: optional
+maintainer: Ironlark <lb@ywa.red>
+description: |
+  The Ironlark command-line tool.
+  Creates, builds and checks Ironlark mods, with completion for bash, zsh and
+  fish and a manual page for every command.
+vendor: Ironlark
+homepage: https://docs.ironlark.net/start/cli/
+license: Apache-2.0
+contents:
+  - src: ./ironlark-cli
+    dst: /usr/bin/ironlark-cli
+    file_info:
+      mode: 0755
+  - src: ./man/
+    dst: /usr/share/man/man1/
+  - src: ./completions/ironlark-cli.bash
+    dst: /usr/share/bash-completion/completions/ironlark-cli
+  - src: ./completions/_ironlark-cli
+    dst: /usr/share/zsh/vendor-completions/_ironlark-cli
+    packager: deb
+  - src: ./completions/_ironlark-cli
+    dst: /usr/share/zsh/site-functions/_ironlark-cli
+    packager: rpm
+  - src: ./completions/_ironlark-cli
+    dst: /usr/share/zsh/site-functions/_ironlark-cli
+    packager: apk
+  - src: ./completions/ironlark-cli.fish
+    dst: /usr/share/fish/vendor_completions.d/ironlark-cli.fish
+  - src: ./LICENSE
+    dst: /usr/share/licenses/ironlark-cli/LICENSE
+  - src: ./LICENSE
+    dst: /usr/share/doc/ironlark-cli/copyright
+    packager: deb
