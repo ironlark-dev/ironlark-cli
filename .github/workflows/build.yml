@@ -1,0 +1,119 @@
+name: Build
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to build; the caller's own when empty
+        type: string
+        default: ''
+permissions: {}
+jobs:
+  binary:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-unknown-linux-musl, runner: ubuntu-24.04, os: linux }
+          - { target: aarch64-unknown-linux-musl, runner: ubuntu-24.04-arm, os: linux }
+          - { target: x86_64-pc-windows-msvc, runner: windows-2025, os: windows }
+          - { target: aarch64-pc-windows-msvc, runner: windows-11-arm, os: windows }
+          - { target: x86_64-apple-darwin, runner: macos-26-intel, os: macos }
+          - { target: aarch64-apple-darwin, runner: macos-26, os: macos }
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGET: ${{ matrix.target }}
+      OS: ${{ matrix.os }}
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --target "${TARGET}"
+          rustup default 1.100.1
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        if: matrix.os == 'linux'
+        with:
+          install_args: zig github:rust-cross/cargo-zigbuild
+          cache: false
+      - name: Build
+        run: |
+          if [ "${OS}" = linux ]; then
+            cargo zigbuild --release --locked --target "${TARGET}"
+          else
+            cargo build --release --locked --target "${TARGET}"
+          fi
+      - name: Stage
+        run: |
+          exe=ironlark-cli
+          [ "${OS}" = windows ] && exe=ironlark-cli.exe
+          version=$(sed -n '/^\[package\]/,/^\[/ s/^version = "\(.*\)"$/\1/p' Cargo.toml)
+          name="ironlark-cli-${version}-${TARGET}"
+          mkdir -p "stage/${name}" dist
+          cp "target/${TARGET}/release/${exe}" LICENSE README.md "stage/${name}/"
+          {
+            echo "NAME=${name}"
+            echo "EXE=stage/${name}/${exe}"
+            echo "SUFFIX=${exe#ironlark-cli}"
+          } >> "${GITHUB_ENV}"
+      - name: Links nothing but the operating system
+        run: |
+          case "${OS}" in
+            linux)
+              if readelf -lW "${EXE}" | grep -q INTERP || readelf -dW "${EXE}" | grep -q NEEDED; then
+                readelf -dW "${EXE}"
+                echo "not a static executable" >&2
+                exit 1
+              fi
+              ;;
+            macos)
+              otool -L "${EXE}"
+              if otool -L "${EXE}" | tail -n +2 | grep -vE '^[[:space:]]+(/usr/lib/|/System/Library/)'; then
+                echo "links a library macOS does not ship" >&2
+                exit 1
+              fi
+              ;;
+            windows)
+              rustup component add llvm-tools
+              objdump=$(find "$(rustc --print sysroot)" -name 'llvm-objdump.exe' | head -n 1)
+              "${objdump}" -p "${EXE}" | grep 'DLL Name'
+              if "${objdump}" -p "${EXE}" | grep -iE 'DLL Name: (vcruntime|msvcp|ucrtbase|api-ms-win-crt-)'; then
+                echo "links the C runtime instead of carrying it" >&2
+                exit 1
+              fi
+              ;;
+          esac
+      - name: Runs and creates a mod
+        run: |
+          "${EXE}" --version
+          workshop="${RUNNER_TEMP}/workshop"
+          "${EXE}" --no-input mod create username:echo --realms server,client --workshop "${workshop}"
+          test -f "${workshop}/username/echo/mod.toml"
+      - name: Runs on other Linux distributions
+        if: matrix.os == 'linux'
+        run: |
+          for image in debian:11 alpine:3; do
+            docker run --rm -v "${PWD}/${EXE}:/usr/local/bin/ironlark-cli:ro" "${image}" \
+              sh -c 'ironlark-cli --version && cd /tmp && ironlark-cli --no-input mod create username:echo --realms server,client'
+          done
+      - name: Package
+        run: |
+          cp "${EXE}" "dist/${NAME}${SUFFIX}"
+          if [ "${OS}" = windows ]; then
+            (cd stage && 7z a -tzip "../dist/${NAME}.zip" "${NAME}" > /dev/null)
+          else
+            tar -czf "dist/${NAME}.tar.gz" -C stage "${NAME}"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.target }}
+          path: dist/
+          if-no-files-found: error

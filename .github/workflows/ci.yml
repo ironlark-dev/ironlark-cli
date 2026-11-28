@@ -1,0 +1,185 @@
+name: CI
+on:
+  pull_request:
+permissions: {}
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    name: Validate
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+      - name: Workflows are audited and their shell is checked
+        run: mise run validate:workflows
+      - name: Every commit is a conventional commit
+        env:
+          COMMIT_RANGE: ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}
+        run: mise run validate:commits
+  changes:
+    name: Changes
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+      dependencies: ${{ steps.diff.outputs.dependencies }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          changed=$(git diff --name-only "${BASE}...${HEAD}")
+          printf '%s\n' "${changed}"
+          touched() { printf '%s\n' "${changed}" | grep -qE "$1" && echo true || echo false; }
+          {
+            echo "code=$(touched '^(src/|tests/|proto/|image/|\.cargo/|build\.rs$|Cargo\.(toml|lock)$|mise\.toml$|\.github/workflows/)')"
+            echo "dependencies=$(touched '^(Cargo\.(toml|lock)|deny\.toml|mise\.toml|\.github/workflows/ci\.yml)$')"
+          } >> "${GITHUB_OUTPUT}"
+  dependencies:
+    name: Dependencies
+    needs: [validate, changes]
+    if: needs.changes.outputs.dependencies == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          install_args: cargo-deny
+          cache: false
+      - run: cargo deny --locked check
+  format:
+    name: Format
+    needs: [validate, changes]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component rustfmt
+          rustup default 1.100.1
+      - run: cargo fmt --check
+  test:
+    name: Test
+    needs: format
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component clippy,rustfmt
+          rustup default 1.100.1
+          rustup target add wasm32-wasip2
+      - run: cargo test --locked -- --include-ignored
+  lint:
+    name: Lint
+    needs: format
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component clippy
+          rustup default 1.100.1
+      - run: cargo clippy --locked --all-targets -- -D warnings
+  msrv:
+    name: Minimum Rust
+    needs: format
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          rustup toolchain install 1.88.0 --profile minimal
+          rustup default 1.88.0
+      - run: cargo check --locked
+  build:
+    name: Build
+    needs: format
+    permissions:
+      contents: read
+    uses: $/.github/workflows/build.yml
+  image:
+    name: Image
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '*-unknown-linux-musl'
+          path: dist
+          merge-multiple: true
+      - name: Context
+        run: |
+          version=$(sed -n '/^\[package\]/,/^\[/ s/^version = "\(.*\)"$/\1/p' Cargo.toml)
+          image/context.sh "${RUNNER_TEMP}/image" \
+            "dist/ironlark-cli-${version}-x86_64-unknown-linux-musl" \
+            "dist/ironlark-cli-${version}-aarch64-unknown-linux-musl"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Both architectures build
+        run: docker buildx build --platform linux/amd64,linux/arm64 "${RUNNER_TEMP}/image"
+      - name: Runs read-only as the caller and creates a mod
+        run: |
+          docker buildx build --platform linux/amd64 --load -t ironlark-cli:ci "${RUNNER_TEMP}/image"
+          docker run --rm --read-only ironlark-cli:ci --version
+          mkdir -p "${RUNNER_TEMP}/work"
+          docker run --rm --read-only --user "$(id -u):$(id -g)" -v "${RUNNER_TEMP}/work:/work" \
+            ironlark-cli:ci --no-input mod create username:echo
+          test -O "${RUNNER_TEMP}/work/username/echo/mod.toml"
+  checks:
+    name: Checks
+    if: always()
+    needs: [validate, changes, dependencies, format, test, lint, msrv, build, image]
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Every job passed or was not needed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "${RESULTS}"
+          for result in ${RESULTS}; do
+            case "${result}" in success|skipped) ;; *) exit 1 ;; esac
+          done

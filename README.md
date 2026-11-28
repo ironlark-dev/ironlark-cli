@@ -1,0 +1,170 @@
+# ironlark-cli
+
+[![release](https://img.shields.io/github/v/release/ironlark-dev/ironlark-cli?color=b7410e)](https://github.com/ironlark-dev/ironlark-cli/releases/latest)
+[![license](https://img.shields.io/github/license/ironlark-dev/ironlark-cli?color=blue)](LICENSE)
+[![Discord](https://img.shields.io/badge/discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/jAQU93uMy4)
+
+The Ironlark command-line tool. Today it creates, builds and checks mods.
+
+> [!WARNING]
+> Early-stage development. Consider everything here experimental: commands and
+> their flags change over the coming versions, without deprecation cycles.
+
+## Install
+
+Download the archive for your platform from the
+[latest release](https://github.com/ironlark-dev/ironlark-cli/releases/latest)
+and put `ironlark-cli` on your `PATH`.
+
+| Platform | Archive |
+|---|---|
+| Linux x86_64 | `ironlark-cli-<version>-x86_64-unknown-linux-musl.tar.gz` |
+| Linux arm64 | `ironlark-cli-<version>-aarch64-unknown-linux-musl.tar.gz` |
+| Windows x86_64 | `ironlark-cli-<version>-x86_64-pc-windows-msvc.zip` |
+| Windows arm64 | `ironlark-cli-<version>-aarch64-pc-windows-msvc.zip` |
+| macOS Intel | `ironlark-cli-<version>-x86_64-apple-darwin.tar.gz` |
+| macOS Apple silicon | `ironlark-cli-<version>-aarch64-apple-darwin.tar.gz` |
+
+Linux builds are fully static and run on any distribution. Windows builds need
+no Visual C++ redistributable.
+
+The binaries are not code-signed, so the first run of a downloaded copy is held
+back once: on Windows, SmartScreen asks to confirm; on macOS, clear the
+download mark with `xattr -d com.apple.quarantine ironlark-cli`.
+
+Verify a download against `B3SUMS` (or `SHA256SUMS`) from the same release:
+
+```sh
+grep <archive> B3SUMS | b3sum --check
+```
+
+and, with the GitHub CLI, check it was built by this repository's release
+workflow:
+
+```sh
+gh attestation verify <archive> --repo ironlark-dev/ironlark-cli
+```
+
+Building and checking a mod also need Rust with its WebAssembly target and the
+`rustfmt` and `clippy` components:
+
+```sh
+rustup target add wasm32-wasip2
+rustup component add rustfmt clippy
+```
+
+## Create a mod
+
+```sh
+ironlark-cli mod create username:echo --realms server,client
+```
+
+This writes `username/echo/` with its `mod.toml`, a cargo workspace pinned to
+the `wasm32-wasip2` target, and a server and a client half built on the
+[`ironlark`](https://crates.io/crates/ironlark) SDK.
+
+| Flag | What it sets |
+|---|---|
+| `--realms` | `server` (the default), `client`, or `server,client` |
+| `--workshop` | the directory `<author>/<name>/` is created under; the current one by default |
+
+Anything left off the line is asked for at a terminal. An author typed there can
+be remembered in the configuration, so it is asked once.
+
+An author and a mod name are lowercase ASCII letters and digits, starting with a
+letter or a digit, with single `-` between words: `door-lock` is a name,
+`door-`, `door--lock`, `Door` and `door_lock` are not.
+
+## Build and check a mod
+
+```sh
+ironlark-cli mod build
+ironlark-cli mod check
+```
+
+Both act on the mod the current directory is in, or on `--path DIR`.
+
+`mod build` compiles `protocol.proto` into `protocol.pb` when the mod has one,
+builds every realm, and places `<mod>_server.wasm` and `<mod>_client.wasm`
+beside `mod.toml`, where the game opens them; a `-` in the mod's name becomes
+`_` in those file names.
+
+`mod check` changes nothing: it fails when `protocol.pb` no longer matches
+`protocol.proto`, when the code is not formatted, or on any lint, which is also
+where the SDK checks the code against `mod.toml`.
+
+## Configuration
+
+The configuration is `ironlark/config.toml` under the platform's configuration
+directory: `~/.config` on Linux, `~/Library/Application Support` on macOS,
+`%APPDATA%` on Windows. `--config <path>` reads another file instead.
+[`config.example.toml`](config.example.toml) lists every key, and an unknown key
+is refused.
+
+`IRONLARK_AUTHOR` and `IRONLARK_LOGGING__FILTER` override their keys.
+`ironlark-cli config show` prints the configuration in use and the file it came
+from.
+
+## Scripts and CI
+
+`--no-input` refuses instead of asking, which is also what happens when no
+terminal is attached. Diagnostics go to stderr, results to stdout; `-v` and `-q`
+turn the diagnostics up and down.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | done |
+| 1 | refused: something the caller can fix, named in the message |
+| 2 | the tool failed |
+| 3 | the platform could not be reached; a retry may succeed |
+
+## Update
+
+```sh
+ironlark-cli self update
+```
+
+Replaces the running copy with the newest release for your platform. The new
+binary is installed only when it matches the release's BLAKE3 checksum and only
+after it starts; otherwise the old copy stays.
+
+Once a day, a command run at a terminal mentions a newer release; `check = false`
+under `[update]` in the configuration turns that off. A copy installed by a
+package manager or inside an image is never replaced: update it the way it was
+installed.
+
+## Docker
+
+```sh
+docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/work" \
+  ghcr.io/ironlark-dev/ironlark-cli mod create username:echo
+```
+
+The image holds the static binary and nothing else, for `linux/amd64` and
+`linux/arm64`, and runs as a non-root user with a read-only root filesystem. It
+does not carry Rust, so it creates mods but does not build them.
+
+| Path | What it is |
+|---|---|
+| `/work` | the working directory; mount the directory to work in |
+| `/config/ironlark/config.toml` | the configuration; mount it, or pass `IRONLARK_AUTHOR` |
+
+Tags are the version (`0.2.1`), the minor line (`0.2`) and `latest`. Check an
+image was built by this repository:
+
+```sh
+gh attestation verify oci://ghcr.io/ironlark-dev/ironlark-cli:latest --repo ironlark-dev/ironlark-cli
+```
+
+## Documentation
+
+- Ironlark modding docs: [docs.ironlark.net](https://docs.ironlark.net)
+- The SDK: [docs.rs/ironlark](https://docs.rs/ironlark)
+
+## Community
+
+Join the Ironlark [Discord](https://discord.gg/jAQU93uMy4)
+
+## License
+
+Apache-2.0
