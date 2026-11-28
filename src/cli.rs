@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 
-use crate::commands::{build, check, config, create, update};
+use crate::commands::{build, check, completion, config, create, update};
 use crate::error::Result;
 use crate::logger::Verbosity;
 use crate::run::Run;
@@ -51,6 +51,12 @@ pub enum Command {
 pub enum ToolCommand {
     /// Replace this copy with the newest release, once its BLAKE3 checksum matches.
     Update,
+
+    /// Print the line a shell sources to complete commands, options and values.
+    Completion {
+        #[arg(value_name = "SHELL")]
+        shell: clap_complete::Shell,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -83,6 +89,7 @@ impl Command {
             },
             Self::Tool { action } => match action {
                 ToolCommand::Update => update::run(run),
+                ToolCommand::Completion { shell } => completion::print(*shell),
             },
         }
     }

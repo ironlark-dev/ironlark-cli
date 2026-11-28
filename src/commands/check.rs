@@ -5,8 +5,8 @@ use clap::Args;
 use super::build::locate;
 use crate::error::{Refusal, Result};
 use crate::language::Language;
-use crate::protocol;
 use crate::run::Run;
+use crate::{output, protocol};
 
 #[derive(Debug, Args)]
 pub struct Check {
@@ -34,7 +34,7 @@ impl Check {
         }
 
         language.check(&root)?;
-        println!("{} is ready", root.id);
+        output::line(format_args!("{} is ready", root.id))?;
         Ok(())
     }
 }

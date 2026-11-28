@@ -12,6 +12,7 @@ publish = false
 anyhow = "1.0.105"
 blake3 = { version = "1.8.8", features = ["pure"] }
 clap = { version = "4.6.10", features = ["derive"] }
+clap_complete = { version = "4.6.12", features = ["unstable-dynamic"] }
 # The editor and password prompts would pull in tempfile and zeroize.
 dialoguer = { version = "0.12.0", default-features = false }
 dirs = "7.0.0"
