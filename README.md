@@ -16,9 +16,33 @@ The Ironlark command-line tool. Today it creates, builds and checks mods.
 
 ## Install
 
-Download the archive for your platform from the
+On Debian, Ubuntu, Fedora, openSUSE, Alpine and Arch Linux, install the package
+from the [latest release](https://github.com/ironlark-dev/ironlark-cli/releases/latest)
+(`arm64`/`aarch64` in place of `amd64`/`x86_64` on ARM). It also installs the
+completion for bash, zsh and fish and a manual page for every command:
+
+```sh
+sudo apt install ./ironlark-cli_<version>_amd64.deb
+sudo dnf install ./ironlark-cli-<version>-1.x86_64.rpm
+sudo apk add --allow-untrusted ./ironlark-cli_<version>_x86_64.apk
+sudo pacman -U ./ironlark-cli-<version>-1-x86_64.pkg.tar.zst
+```
+
+These packages come from the release page, not a repository, so a newer
+version is installed the same way.
+
+With Nix (flakes enabled), the flake in this repository builds it, with
+completion and manual pages:
+
+```sh
+nix profile install github:ironlark-dev/ironlark-cli
+```
+
+Anywhere else, download the archive for your platform from the
 [latest release](https://github.com/ironlark-dev/ironlark-cli/releases/latest)
-and put `ironlark-cli` on your `PATH`.
+and put `ironlark-cli` in `~/.local/bin`, or on Windows in
+`%LOCALAPPDATA%\Programs\ironlark-cli`. A copy there updates itself with
+`ironlark-cli self update`.
 
 | Platform | Archive |
 |---|---|
@@ -99,17 +123,61 @@ where the SDK checks the code against `mod.toml`.
 
 ## Shell completion
 
-`ironlark-cli self completion <SHELL>` prints what a shell sources to complete
-commands, options and their values. Sourcing it at every shell start keeps it in
-step with the installed version.
+The Linux packages and Nix set up completion for bash, zsh and fish.
+Otherwise, and for PowerShell, run the line for your shell once;
+every shell started after it completes commands, options and their values.
+`ironlark-cli self completion --help` prints the same lines.
 
-| Shell | Add to |
-|---|---|
-| bash | `~/.bashrc`: `source <(ironlark-cli self completion bash)` |
-| zsh | `~/.zshrc`, after `compinit`: `source <(ironlark-cli self completion zsh)` |
-| fish | `~/.config/fish/config.fish`: `ironlark-cli self completion fish \| source` |
-| PowerShell | `$PROFILE`: `ironlark-cli self completion powershell \| Out-String \| Invoke-Expression` |
-| elvish | `~/.config/elvish/rc.elv`: `eval (ironlark-cli self completion elvish \| slurp)` |
+bash:
+
+```sh
+echo 'eval "$(ironlark-cli self completion bash)"' >> ~/.bashrc
+```
+
+zsh:
+
+```sh
+echo 'eval "$(ironlark-cli self completion zsh)"' >> ~/.zshrc
+```
+
+fish:
+
+```fish
+mkdir -p ~/.config/fish/completions; echo 'ironlark-cli self completion fish | source' > ~/.config/fish/completions/ironlark-cli.fish
+```
+
+PowerShell:
+
+```powershell
+if (!(Test-Path $PROFILE)) { New-Item -Force $PROFILE | Out-Null }; Add-Content $PROFILE 'ironlark-cli self completion powershell | Out-String | Invoke-Expression'
+```
+
+Windows PowerShell 5.1 runs no profile until you allow it, once:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
+
+elvish:
+
+```sh
+mkdir -p ~/.config/elvish; echo 'eval (ironlark-cli self completion elvish | slurp)' >> ~/.config/elvish/rc.elv
+```
+
+## Manual pages
+
+The Linux packages and Nix install a manual page for every command. For any
+other copy, on Linux and macOS, write the pages where `man` looks, then read
+any of them:
+
+```sh
+ironlark-cli self manual ~/.local/share/man/man1
+man ironlark-cli
+man ironlark-cli-mod-create
+```
+
+Every `--help` ends with a link to the same command in the
+[reference](https://docs.ironlark.net/reference/cli/).
 
 ## Configuration
 
@@ -134,22 +202,26 @@ turn the diagnostics up and down.
 | 0 | done |
 | 1 | refused: something the caller can fix, named in the message |
 | 2 | the tool failed |
-| 3 | the platform could not be reached; a retry may succeed |
+| 3 | the network or the release server could not be reached; a retry may succeed |
 
 ## Update
+
+A copy from a package or Nix updates the way it was installed.
+
+A copy put by hand in `~/.local/bin/ironlark-cli`, or on Windows in
+`%LOCALAPPDATA%\Programs\ironlark-cli\ironlark-cli.exe`, updates itself:
 
 ```sh
 ironlark-cli self update
 ```
 
-Replaces the running copy with the newest release for your platform. The new
-binary is installed only when it matches the release's BLAKE3 checksum and only
-after it starts; otherwise the old copy stays.
+It replaces the file with the newest release for your platform, only when the
+download matches the release's BLAKE3 checksum and the new copy starts;
+otherwise the old copy stays. Any other copy is left alone, and the refusal
+says how to update it, so nothing another tool installed is ever overwritten.
 
-Once a day, a command run at a terminal mentions a newer release; `check = false`
-under `[update]` in the configuration turns that off. A copy installed by a
-package manager or inside an image is never replaced: update it the way it was
-installed.
+Once a day, a command run at a terminal in that copy mentions a newer release;
+`check = false` under `[update]` in the configuration turns that off.
 
 ## Docker
 

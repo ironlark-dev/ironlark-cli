@@ -14,6 +14,8 @@ use crate::prompt::Prompt;
 use crate::run::Run;
 use crate::{config, files, logger, output};
 
+const FIRST_MOD: &str = "https://docs.ironlark.net/modding/first-mod/";
+
 /// Create a mod: the manifest that declares its realms, the workspace, the
 /// pinned target and each half's skeleton.
 #[derive(Debug, Args)]
@@ -97,6 +99,9 @@ impl Create {
             for line in files::tree(&shown, &written).lines() {
                 prompt.note(line);
             }
+            prompt.note("");
+            prompt.note(&format!("next, inside {shown}: ironlark-cli mod build"));
+            prompt.note(&format!("a walkthrough: {FIRST_MOD}"));
             prompt.note("");
         }
 

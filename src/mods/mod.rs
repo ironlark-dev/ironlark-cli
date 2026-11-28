@@ -18,7 +18,10 @@ pub enum ModError {
     #[error("'{text}' is not a mod id: write `<author>:<name>`, or `<name>` on its own")]
     MalformedId { text: String },
 
-    #[error("no `mod.toml` here or in any directory above {}", from.display())]
+    #[error(
+        "no `mod.toml` here or in any directory above {}: run this inside a mod, name one with `--path`, or create one with `ironlark-cli mod create`",
+        from.display()
+    )]
     NoManifest { from: std::path::PathBuf },
 
     #[error("a mod sits at `<author>/<name>/`, and {} does not", dir.display())]

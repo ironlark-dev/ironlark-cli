@@ -1,14 +1,12 @@
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const STAGED: &str = ".ironlark-cli-new-";
 const OUTGOING: &str = ".ironlark-cli-old-";
 const PROBE: &str = ".ironlark-cli-probe-";
-
-const MANAGED: [&str; 6] = ["/usr/", "/opt/", "/bin/", "/sbin/", "/nix/store/", "/snap/"];
 
 /// A leftover younger than this may belong to an update still running.
 const SWEEP_AFTER: Duration = Duration::from_secs(60 * 60);
@@ -20,14 +18,54 @@ pub enum Fault {
 
     #[error("the new build did not answer `--version` with {expected}: {found}")]
     DoesNotStart { expected: String, found: String },
+
+    #[error(
+        "{cause}; the previous copy could not be put back and is kept at {kept}: move it to {exe}"
+    )]
+    Stranded {
+        cause: Box<Self>,
+        kept: PathBuf,
+        exe: PathBuf,
+    },
 }
 
-pub fn replaceable(exe: &Path) -> bool {
-    let text = exe.to_string_lossy().replace('\\', "/");
-    if MANAGED.iter().any(|prefix| text.starts_with(prefix)) || text.contains("/Program Files") {
-        return false;
+#[derive(Debug, thiserror::Error)]
+pub enum Unfit {
+    #[error("this directory cannot be written")]
+    Unwritable,
+
+    #[error("another user owns this copy; run the update as that user")]
+    NotOwner,
+}
+
+/// Refuses before downloading: the directory must take a new file, made by the copy's own owner.
+pub fn fit(exe: &Path) -> Result<(), Unfit> {
+    let dir = exe.parent().ok_or(Unfit::Unwritable)?;
+    let probe = dir.join(unique(PROBE));
+    if fs::write(&probe, b"").is_err() {
+        return Err(Unfit::Unwritable);
     }
-    exe.parent().is_some_and(writable)
+    let same_owner = same_owner(&probe, exe);
+    let _ = fs::remove_file(&probe);
+    if same_owner {
+        Ok(())
+    } else {
+        Err(Unfit::NotOwner)
+    }
+}
+
+#[cfg(unix)]
+fn same_owner(made: &Path, exe: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    match (fs::metadata(made), fs::metadata(exe)) {
+        (Ok(made), Ok(exe)) => made.uid() == exe.uid(),
+        _ => false,
+    }
+}
+
+#[cfg(not(unix))]
+fn same_owner(_made: &Path, _exe: &Path) -> bool {
+    true
 }
 
 pub struct Swap<'a> {
@@ -56,16 +94,25 @@ impl Swap<'_> {
         let outgoing = dir.join(unique(OUTGOING));
         fs::rename(self.exe, &outgoing)?;
         if let Err(error) = fs::rename(staged, self.exe) {
-            let _ = fs::rename(&outgoing, self.exe);
-            return Err(error.into());
+            return Err(self.restore(&outgoing, error.into()));
         }
         if let Err(error) = self.starts() {
-            let _ = fs::rename(&outgoing, self.exe);
-            return Err(error);
+            return Err(self.restore(&outgoing, error));
         }
         // Windows keeps the running file open; a later sweep removes it.
         let _ = fs::remove_file(&outgoing);
         Ok(())
+    }
+
+    fn restore(&self, outgoing: &Path, cause: Fault) -> Fault {
+        match fs::rename(outgoing, self.exe) {
+            Ok(()) => cause,
+            Err(_) => Fault::Stranded {
+                cause: Box::new(cause),
+                kept: outgoing.to_path_buf(),
+                exe: self.exe.to_path_buf(),
+            },
+        }
     }
 
     fn starts(&self) -> Result<(), Fault> {
@@ -101,13 +148,6 @@ fn older_than(path: &Path, age: Duration) -> bool {
         .ok()
         .and_then(|modified| modified.elapsed().ok())
         .is_some_and(|elapsed| elapsed > age)
-}
-
-fn writable(dir: &Path) -> bool {
-    let probe = dir.join(unique(PROBE));
-    let written = fs::write(&probe, b"").is_ok();
-    let _ = fs::remove_file(&probe);
-    written
 }
 
 fn unique(prefix: &str) -> String {
@@ -157,16 +197,14 @@ mod tests {
     }
 
     #[test]
-    fn a_package_managed_copy_is_left_alone() {
-        for path in [
-            "/usr/bin/ironlark-cli",
-            "/nix/store/x/bin/ironlark-cli",
-            "C:\\Program Files\\ironlark\\ironlark-cli.exe",
-        ] {
-            assert!(!replaceable(Path::new(path)), "{path}");
-        }
+    fn a_copy_in_a_writable_directory_of_its_owner_is_fit() {
         let dir = scratch();
-        assert!(replaceable(&install(dir.path(), "exit 0")));
+        let exe = install(dir.path(), "exit 0");
+        assert!(fit(&exe).is_ok());
+        let left = fs::read_dir(dir.path())
+            .map(Iterator::count)
+            .unwrap_or_default();
+        assert_eq!(left, 1);
     }
 
     #[cfg(unix)]

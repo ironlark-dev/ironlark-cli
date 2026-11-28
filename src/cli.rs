@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 
-use crate::commands::{build, check, completion, config, create, update};
+use crate::commands::{build, check, completion, config, create, manual, update};
 use crate::error::Result;
 use crate::logger::Verbosity;
 use crate::run::Run;
@@ -50,12 +50,22 @@ pub enum Command {
 #[derive(Debug, Subcommand)]
 pub enum ToolCommand {
     /// Replace this copy with the newest release, once its BLAKE3 checksum matches.
+    #[command(after_help = update::PLACE_HELP)]
     Update,
 
-    /// Print the line a shell sources to complete commands, options and values.
+    /// Print the script a shell runs to complete commands, options and values.
+    #[command(after_help = completion::setup_help())]
     Completion {
         #[arg(value_name = "SHELL")]
         shell: clap_complete::Shell,
+    },
+
+    /// Write a manual page for every command into a directory, for `man`.
+    #[command(after_help = manual::SETUP_HELP)]
+    Manual {
+        /// The directory to write the pages into; created when missing.
+        #[arg(value_name = "DIR", value_hint = clap::ValueHint::DirPath)]
+        directory: PathBuf,
     },
 }
 
@@ -90,6 +100,7 @@ impl Command {
             Self::Tool { action } => match action {
                 ToolCommand::Update => update::run(run),
                 ToolCommand::Completion { shell } => completion::print(*shell),
+                ToolCommand::Manual { directory } => manual::write(directory),
             },
         }
     }

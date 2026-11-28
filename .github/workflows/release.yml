@@ -52,9 +52,39 @@ jobs:
     uses: $/.github/workflows/build.yml
     with:
       ref: refs/tags/${{ inputs.tag || github.ref_name }}
+  packages:
+    name: Linux packages
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '*-unknown-linux-musl'
+          path: dist
+          merge-multiple: true
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          install_args: nfpm
+          cache: false
+      - name: deb, rpm and apk for both architectures
+        run: |
+          mkdir packages
+          for binary in dist/ironlark-cli-*-unknown-linux-musl; do cp "${binary}" packages/; done
+          packaging/build.sh "${TAG#v}" packages
+          find packages -maxdepth 1 -type f -name 'ironlark-cli-*-unknown-linux-musl' -delete
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-packages
+          path: packages/
   release:
     name: Publish the GitHub release
-    needs: build
+    needs: [build, packages]
     runs-on: ubuntu-24.04
     permissions:
       contents: write # the release and its assets
