@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2](https://github.com/ironlark-dev/ironlark-cli/compare/v0.1.1...v0.1.2) - 2026-11-28
+
+### Added
+
+- *(release)* an Arch Linux package beside the deb, rpm and apk
+- deb, rpm and apk in every release, and a Nix flake that builds from source
+- the zsh completion also loads from a completion directory, as packages install it
+- every help page leads on, man pages for every command, and completion set up in one line
+- complete commands, options and their values in bash, zsh, fish, PowerShell and elvish
+
+### Fixed
+
+- *(update)* replace only the copy at the guided place, refuse another user's copy, and never lose the old copy silently
+- a reader that closes the pipe early ends the output quietly
+
+### Other
+
+- the readme and help name only the channels a release carries, and say exactly where man looks
+- *(release)* build the packages, publish nowhere yet
+- *(update)* the retry after a cut-short lookup is tested through the code that computes it
+- *(readme)* where the usage lives, and how each shell completes
+
 ## [0.1.1](https://github.com/ironlark-dev/ironlark-cli/compare/v0.1.0...v0.1.1) - 2026-11-28
 
 ### Fixed
