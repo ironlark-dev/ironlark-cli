@@ -1,0 +1,72 @@
+[tools]
+zizmor = "1.33.1"
+shellcheck = "0.11.0"
+cocogitto = "7.0.0"
+actionlint = "1.7.12"
+"github:BLAKE3-team/BLAKE3" = { version = "1.8.8", bin = "b3sum" }
+zig = "0.17.1"
+"github:rust-cross/cargo-zigbuild" = "0.24.1"
+
+[tasks."validate:workflows"]
+description = "Audit the workflows and their shell"
+run = """
+zizmor --persona pedantic --offline .github/workflows/
+shellcheck image/*.sh
+actionlint -shellcheck= -ignore 'is not following the format "owner/repo'
+python3 - <<'PY'
+import yaml, subprocess, sys, tempfile, glob
+failed = False
+for f in glob.glob('.github/workflows/*.yml'):
+    wf = yaml.safe_load(open(f))
+    for name, job in wf['jobs'].items():
+        for i, step in enumerate(job.get('steps', [])):
+            if 'run' not in step:
+                continue
+            with tempfile.NamedTemporaryFile('w', suffix='.sh', delete=False) as t:
+                t.write('#!/usr/bin/env bash\\nset -euo pipefail\\n' + step['run'])
+                path = t.name
+            if subprocess.run(['shellcheck', '-s', 'bash', path]).returncode:
+                print(f'{f}: job {name} step {i}', file=sys.stderr)
+                failed = True
+sys.exit(1 if failed else 0)
+PY
+"""
+
+[tasks."validate:commits"]
+description = "Every commit in the range is a conventional commit"
+run = 'cog check "${COMMIT_RANGE:?set COMMIT_RANGE, e.g. origin/master..HEAD}"'
+
+[tasks.check]
+description = "Run all checks"
+depends = ["fmt:check", "lint", "test"]
+
+[tasks.lint]
+description = "Run clippy lints"
+run = "cargo clippy --locked --all-targets -- -D warnings"
+
+[tasks.test]
+description = "Run tests"
+run = "cargo test --locked"
+
+[tasks.fmt]
+description = "Format Rust code"
+run = "cargo fmt"
+
+[tasks."fmt:check"]
+description = "Check Rust formatting"
+run = "cargo fmt --check"
+
+[tasks."setup:hooks"]
+description = "Install git hooks"
+run = """
+cog install-hook --all --overwrite 2>/dev/null && exit 0
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cp cog.toml "$tmp/"
+git -C "$tmp" init -q
+(cd "$tmp" && cog install-hook --all --overwrite)
+hooks=$(git rev-parse --git-path hooks)
+mkdir -p "$hooks"
+cp "$tmp"/.git/hooks/commit-msg "$tmp"/.git/hooks/pre-commit "$tmp"/.git/hooks/pre-push "$hooks/"
+echo "hooks installed into $hooks"
+"""

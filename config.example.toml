@@ -1,0 +1,9 @@
+# Copy to <config dir>/ironlark/config.toml (~/.config, ~/Library/Application Support, %APPDATA%) or pass --config <path>; unknown keys are refused.
+
+# author = "username"                  # the author in a mod id `<author>:<mod>`; env IRONLARK_AUTHOR
+
+[logging]
+# filter = "ironlark::cli=debug"  # diagnostic filter in RUST_LOG syntax; env IRONLARK_LOGGING__FILTER
+
+[update]
+# check = false                   # stop offering a newer release once a day

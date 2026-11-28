@@ -1,0 +1,41 @@
+from_latest_tag = false
+ignore_merge_commits = true
+ignore_fixup_commits = true
+disable_changelog = true
+disable_bump_commit = true
+branch_whitelist = []
+skip_ci = "[skip ci]"
+skip_untracked = false
+
+[git_hooks.commit-msg]
+script = """#!/bin/sh
+set -e
+mise exec -- cog verify --file $1
+"""
+
+[git_hooks.pre-commit]
+script = """#!/bin/sh
+set -e
+mise exec -- cargo fmt
+files=$(git diff --cached --name-only --diff-filter=ACM '*.rs' '*.toml' '*.yaml' '*.yml' '*.json' 2>/dev/null || true)
+if [ -n "$files" ]; then
+  echo "$files" | xargs sed -i 's/[[:space:]]*$//'
+  echo "$files" | xargs git add
+fi
+for file in $(git diff --cached --name-only --diff-filter=ACM '*.rs' '*.toml' '*.yaml' '*.yml' '*.json' '*.md' 2>/dev/null || true); do
+  if [ -f "$file" ] && [ -n "$(tail -c 1 "$file")" ]; then
+    echo "" >> "$file"
+    git add "$file"
+  fi
+done
+if git diff --cached --name-only | xargs grep -l '^<<<<<<< \\|^=======$\\|^>>>>>>> ' 2>/dev/null; then
+  echo "Merge conflict markers detected"
+  exit 1
+fi
+"""
+
+[git_hooks.pre-push]
+script = """#!/bin/sh
+set -e
+mise run check
+"""
