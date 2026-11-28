@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Context as _;
 use clap::Args;
+use clap::builder::{PossibleValue, StringValueParser, TypedValueParser};
 
 use crate::codegen;
 use crate::error::{Error, Refusal, Result};
@@ -11,7 +12,7 @@ use crate::files::File;
 use crate::mods::{ModError, ModId, Name, Realms};
 use crate::prompt::Prompt;
 use crate::run::Run;
-use crate::{config, files, logger};
+use crate::{config, files, logger, output};
 
 /// Create a mod: the manifest that declares its realms, the workspace, the
 /// pinned target and each half's skeleton.
@@ -21,13 +22,40 @@ pub struct Create {
     #[arg(value_name = "[AUTHOR:]NAME")]
     id: Option<String>,
 
-    /// Which realms to write: `server`, `client` or `server,client`.
-    #[arg(long, value_name = "REALMS")]
+    /// Which realms to write.
+    #[arg(long, value_name = "REALMS", value_parser = RealmsParser)]
     realms: Option<Realms>,
 
     /// The workshop root `<author>/<name>` is created under; defaults to the current directory.
     #[arg(long, value_name = "PATH")]
     workshop: Option<PathBuf>,
+}
+
+/// Parses `--realms` in any order, and names its values to shell completion.
+#[derive(Clone)]
+struct RealmsParser;
+
+impl TypedValueParser for RealmsParser {
+    type Value = Realms;
+
+    fn parse_ref(
+        &self,
+        cmd: &clap::Command,
+        arg: Option<&clap::Arg>,
+        value: &std::ffi::OsStr,
+    ) -> std::result::Result<Realms, clap::Error> {
+        StringValueParser::new()
+            .try_map(|text| text.parse::<Realms>())
+            .parse_ref(cmd, arg, value)
+    }
+
+    fn possible_values(&self) -> Option<Box<dyn Iterator<Item = PossibleValue> + '_>> {
+        Some(Box::new(
+            Realms::ALL
+                .into_iter()
+                .map(|realms| PossibleValue::new(realms.as_str())),
+        ))
+    }
 }
 
 impl Create {
@@ -72,7 +100,7 @@ impl Create {
             prompt.note("");
         }
 
-        println!("{}", destination.display());
+        output::line(destination.display())?;
         Ok(())
     }
 

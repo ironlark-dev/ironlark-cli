@@ -7,6 +7,7 @@ mod files;
 mod language;
 mod logger;
 mod mods;
+mod output;
 mod prompt;
 mod protocol;
 mod run;
@@ -20,6 +21,8 @@ use crate::cli::{Cli, Command};
 use crate::run::Run;
 
 fn main() -> ExitCode {
+    commands::completion::answer_if_asked();
+
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,
         Err(complaint) => return usage(&complaint),

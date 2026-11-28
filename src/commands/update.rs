@@ -3,6 +3,7 @@ use std::time::Duration;
 use anyhow::{Context as _, anyhow};
 
 use crate::error::{Error, Refusal, Result};
+use crate::output;
 use crate::run::Run;
 use crate::update::{self, RUNNING, Release, ReleaseFault, Swap};
 
@@ -24,7 +25,7 @@ pub fn run(run: &Run) -> Result<()> {
 
     let release = Release::latest(LOOKUP).map_err(unreachable)?;
     if !release.is_newer_than_running() {
-        println!("ironlark-cli {RUNNING} is the newest release");
+        output::line(format_args!("ironlark-cli {RUNNING} is the newest release"))?;
         return Ok(());
     }
     let version = release.version.to_string();
@@ -48,7 +49,7 @@ pub fn run(run: &Run) -> Result<()> {
     .run()
     .map_err(|fault| Error::Internal(anyhow!(fault).context("replace this executable")))?;
 
-    println!("ironlark-cli updated to {version}");
+    output::line(format_args!("ironlark-cli updated to {version}"))?;
     Ok(())
 }
 

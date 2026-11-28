@@ -5,11 +5,11 @@ use anyhow::Context as _;
 use clap::Args;
 
 use crate::error::{Refusal, Result};
-use crate::files;
 use crate::language::Language;
 use crate::mods::{ModRoot, Realm};
 use crate::protocol;
 use crate::run::Run;
+use crate::{files, output};
 
 #[derive(Debug, Args)]
 pub struct Build {
@@ -39,7 +39,7 @@ impl Build {
             })?;
             let placed = root.dir.join(&component);
             files::write_file(&placed, &bytes)?;
-            println!("{}", placed.display());
+            output::line(placed.display())?;
         }
         Ok(())
     }
