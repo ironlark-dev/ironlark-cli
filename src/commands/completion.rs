@@ -33,8 +33,15 @@ pub const SETUP: [(&str, &str); 5] = [
 
 pub const POWERSHELL_POLICY: &str = "Set-ExecutionPolicy -Scope CurrentUser RemoteSigned";
 
-/// Without `compinit` a plain zsh has no `compdef`, and the registration would fail.
-const ZSH_GUARD: &str = "(( $+functions[compdef] )) || { autoload -Uz compinit && compinit }\n";
+/// The same file is sourced from `~/.zshrc` or autoloaded from `site-functions`, where it must complete at once.
+const ZSH_TAIL: &str = r#"if [[ "${funcstack[1]}" == _ironlark-cli ]]; then
+    _clap_dynamic_completer_ironlark_cli "$@"
+else
+    (( $+functions[compdef] )) || { autoload -Uz compinit && compinit }
+    compdef _clap_dynamic_completer_ironlark_cli ironlark-cli
+fi
+"#;
+const ZSH_REGISTRATION: &str = "compdef _clap_dynamic_completer_ironlark_cli ironlark-cli";
 
 pub fn setup_help() -> String {
     let mut text = String::from(
@@ -69,13 +76,18 @@ fn registration(shell: Shell) -> Result<Vec<u8>> {
         .completer(&name)
         .ok_or_else(|| anyhow::anyhow!("no completion for {name}"))?;
     let mut script = Vec::new();
-    if shell == Shell::Zsh {
-        script.extend_from_slice(ZSH_GUARD.as_bytes());
-    }
     completer
         .write_registration(VARIABLE, BIN, BIN, BIN, &mut script)
         .map_err(anyhow::Error::new)?;
-    Ok(script)
+    if shell != Shell::Zsh {
+        return Ok(script);
+    }
+    let text = String::from_utf8(script).map_err(anyhow::Error::new)?;
+    let body = text
+        .trim_end()
+        .strip_suffix(ZSH_REGISTRATION)
+        .ok_or_else(|| anyhow::anyhow!("the zsh registration no longer ends in its compdef"))?;
+    Ok([body, ZSH_TAIL].concat().into_bytes())
 }
 
 #[cfg(test)]
@@ -144,6 +156,14 @@ mod tests {
                 "{shell}"
             );
         }
+    }
+
+    #[test]
+    fn the_zsh_script_can_be_autoloaded() {
+        let script = registration(Shell::Zsh).unwrap_or_default();
+        let text = String::from_utf8_lossy(&script);
+        assert!(text.starts_with("#compdef ironlark-cli\n"), "{text}");
+        assert!(text.ends_with(ZSH_TAIL));
     }
 
     #[test]
