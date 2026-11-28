@@ -6,6 +6,10 @@
 
 The Ironlark command-line tool. Today it creates, builds and checks mods.
 
+- **[Install it and get started](https://docs.ironlark.net/start/cli/)**
+- [Every command, option and file](https://docs.ironlark.net/reference/cli/)
+- [Your first mod, built with it](https://docs.ironlark.net/modding/first-mod/)
+
 > [!WARNING]
 > Early-stage development. Consider everything here experimental: commands and
 > their flags change over the coming versions, without deprecation cycles.
@@ -93,6 +97,20 @@ beside `mod.toml`, where the game opens them; a `-` in the mod's name becomes
 `protocol.proto`, when the code is not formatted, or on any lint, which is also
 where the SDK checks the code against `mod.toml`.
 
+## Shell completion
+
+`ironlark-cli self completion <SHELL>` prints what a shell sources to complete
+commands, options and their values. Sourcing it at every shell start keeps it in
+step with the installed version.
+
+| Shell | Add to |
+|---|---|
+| bash | `~/.bashrc`: `source <(ironlark-cli self completion bash)` |
+| zsh | `~/.zshrc`, after `compinit`: `source <(ironlark-cli self completion zsh)` |
+| fish | `~/.config/fish/config.fish`: `ironlark-cli self completion fish \| source` |
+| PowerShell | `$PROFILE`: `ironlark-cli self completion powershell \| Out-String \| Invoke-Expression` |
+| elvish | `~/.config/elvish/rc.elv`: `eval (ironlark-cli self completion elvish \| slurp)` |
+
 ## Configuration
 
 The configuration is `ironlark/config.toml` under the platform's configuration
@@ -158,6 +176,8 @@ gh attestation verify oci://ghcr.io/ironlark-dev/ironlark-cli:latest --repo iron
 
 ## Documentation
 
+- This tool: [getting started](https://docs.ironlark.net/start/cli/) and
+  [reference](https://docs.ironlark.net/reference/cli/)
 - Ironlark modding docs: [docs.ironlark.net](https://docs.ironlark.net)
 - The SDK: [docs.rs/ironlark](https://docs.rs/ironlark)
 
