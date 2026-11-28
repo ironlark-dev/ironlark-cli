@@ -3,6 +3,7 @@ zizmor = "1.33.1"
 shellcheck = "0.11.0"
 cocogitto = "7.0.0"
 actionlint = "1.7.12"
+cargo-deny = "0.22.2"
 "github:BLAKE3-team/BLAKE3" = { version = "1.8.8", bin = "b3sum" }
 zig = "0.17.1"
 "github:rust-cross/cargo-zigbuild" = "0.24.1"
@@ -38,7 +39,11 @@ run = 'cog check "${COMMIT_RANGE:?set COMMIT_RANGE, e.g. origin/master..HEAD}"'
 
 [tasks.check]
 description = "Run all checks"
-depends = ["fmt:check", "lint", "test"]
+depends = ["fmt:check", "lint", "test", "deny"]
+
+[tasks.deny]
+description = "Audit dependencies: advisories, licences, bans and sources"
+run = "cargo deny --locked check"
 
 [tasks.lint]
 description = "Run clippy lints"

@@ -76,8 +76,8 @@ jobs:
               ;;
             macos)
               otool -L "${EXE}"
-              if otool -L "${EXE}" | tail -n +2 | grep -v '/usr/lib/libSystem.B.dylib'; then
-                echo "links a library beyond libSystem" >&2
+              if otool -L "${EXE}" | tail -n +2 | grep -vE '^[[:space:]]+(/usr/lib/|/System/Library/)'; then
+                echo "links a library macOS does not ship" >&2
                 exit 1
               fi
               ;;

@@ -23,9 +23,55 @@ jobs:
         env:
           COMMIT_RANGE: ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}
         run: mise run validate:commits
+  changes:
+    name: Changes
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+      dependencies: ${{ steps.diff.outputs.dependencies }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          changed=$(git diff --name-only "${BASE}...${HEAD}")
+          printf '%s\n' "${changed}"
+          touched() { printf '%s\n' "${changed}" | grep -qE "$1" && echo true || echo false; }
+          {
+            echo "code=$(touched '^(src/|tests/|proto/|image/|\.cargo/|build\.rs$|Cargo\.(toml|lock)$|mise\.toml$|\.github/workflows/)')"
+            echo "dependencies=$(touched '^(Cargo\.(toml|lock)|deny\.toml|mise\.toml|\.github/workflows/ci\.yml)$')"
+          } >> "${GITHUB_OUTPUT}"
+  dependencies:
+    name: Dependencies
+    needs: [validate, changes]
+    if: needs.changes.outputs.dependencies == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          install_args: cargo-deny
+          cache: false
+      - run: cargo deny --locked check
   format:
     name: Format
-    needs: validate
+    needs: [validate, changes]
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -122,3 +168,18 @@ jobs:
           docker run --rm --read-only --user "$(id -u):$(id -g)" -v "${RUNNER_TEMP}/work:/work" \
             ironlark-cli:ci --no-input mod create username:echo
           test -O "${RUNNER_TEMP}/work/username/echo/mod.toml"
+  checks:
+    name: Checks
+    if: always()
+    needs: [validate, changes, dependencies, format, test, lint, msrv, build, image]
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Every job passed or was not needed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "${RESULTS}"
+          for result in ${RESULTS}; do
+            case "${result}" in success|skipped) ;; *) exit 1 ;; esac
+          done
