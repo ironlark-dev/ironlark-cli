@@ -56,17 +56,9 @@ pub const HALF_SOURCE: &str = r#"//! The %REALM% half of `%MOD_ID%`.
 //!
 %PURPOSE%
 
-use %SDK_CRATE%::%REALM%::prelude::*;
+%SDK_CRATE%::%REALM%::hooks!(init);
 
-struct Mod;
-
-/// Checked both ways against `[declares.%REALM%]` in mod.toml; `init` needs no entry.
-#[%SDK_CRATE%::hooks("../mod.toml")]
-impl %TRAIT% for Mod {
-    async fn init() {
-        log::info!("%MOD_ID% %REALM%: loaded");
-    }
+async fn init() {
+    log::info!("%MOD_ID% %REALM%: loaded");
 }
-
-%SDK_CRATE%::%EXPORT%!(Mod);
 "#;

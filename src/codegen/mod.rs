@@ -8,7 +8,7 @@ use crate::files::File;
 use crate::mods::{ModId, Realms};
 
 pub fn files(mod_id: &ModId, realms: Realms) -> Result<Vec<File>> {
-    let mut files = vec![manifest::file(realms)];
+    let mut files = vec![manifest::file()];
     files.extend(rust::files(mod_id, realms)?);
     Ok(files)
 }
