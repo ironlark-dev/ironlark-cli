@@ -176,10 +176,12 @@ impl Cache {
         if let Some(shard) = path.parent() {
             fs::create_dir_all(shard).map_err(FetchError::io(shard))?;
         }
+        // Not append: Windows refuses `set_len` on an append-only handle.
         let part = OpenOptions::new()
             .create(true)
             .read(true)
-            .append(true)
+            .write(true)
+            .truncate(false)
             .open(path)
             .map_err(FetchError::io(path))?;
         match part.try_lock() {

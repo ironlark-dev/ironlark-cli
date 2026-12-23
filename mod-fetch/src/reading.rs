@@ -278,7 +278,9 @@ impl Reading<'_> {
             if matches!(end, ReadEnd::Complete) && hasher.finish() == file.hash {
                 return self.publish(part, &part_path, file, &blob);
             }
-            part.set_len(0).map_err(FetchError::io(&part_path))?;
+            part.set_len(0)
+                .and_then(|()| part.rewind())
+                .map_err(FetchError::io(&part_path))?;
             hasher = Hasher::new();
             position = 0;
             match attempt {
