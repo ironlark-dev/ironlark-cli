@@ -50,6 +50,24 @@ fn another_variable_under_the_shared_prefix_is_ignored() {
 }
 
 #[test]
+fn the_platform_comes_from_the_file_alone() {
+    let output = show(
+        "platform = \"https://example.invalid\"\n",
+        &[("IRONLARK_PLATFORM", "https://elsewhere.invalid")],
+    );
+    let shown = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        shown.contains("platform = \"https://example.invalid\""),
+        "{shown}"
+    );
+}
+
+#[test]
 fn an_unknown_key_in_the_file_is_refused_at_the_file() {
     let output = show("authr = \"typo\"\n", &[]);
     let complaint = String::from_utf8_lossy(&output.stderr);

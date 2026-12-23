@@ -18,6 +18,8 @@ const ENV_LOGGING_FILTER: &str = "IRONLARK_LOGGING__FILTER";
 pub struct Config {
     pub author: Option<String>,
 
+    pub platform: Option<String>,
+
     pub logging: Logging,
 
     pub update: Update,

@@ -1,4 +1,5 @@
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use anyhow::Context as _;
@@ -52,6 +53,39 @@ pub fn write_all(destination: &Path, files: &[File]) -> Result<()> {
 }
 
 pub fn write_file(destination: &Path, contents: &[u8]) -> Result<()> {
+    write_through_staging(destination, |staging| fs::write(staging, contents))
+}
+
+/// On Unix the file is readable by its owner alone from the moment it exists.
+pub fn write_private_file(destination: &Path, contents: &[u8]) -> Result<()> {
+    write_through_staging(destination, |staging| write_private(staging, contents))
+}
+
+#[cfg(unix)]
+fn write_private(staging: &Path, contents: &[u8]) -> io::Result<()> {
+    use std::io::Write as _;
+    use std::os::unix::fs::OpenOptionsExt;
+    match fs::remove_file(staging) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+        _ => {}
+    }
+    fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(staging)?
+        .write_all(contents)
+}
+
+#[cfg(not(unix))]
+fn write_private(staging: &Path, contents: &[u8]) -> io::Result<()> {
+    fs::write(staging, contents)
+}
+
+fn write_through_staging(
+    destination: &Path,
+    write: impl FnOnce(&Path) -> io::Result<()>,
+) -> Result<()> {
     let (Some(parent), Some(staging)) = (parent_of(destination), staging_for(destination)) else {
         return Err(Refusal::new("this is not a path a file can be written to")
             .at(destination.display())
@@ -60,7 +94,12 @@ pub fn write_file(destination: &Path, contents: &[u8]) -> Result<()> {
 
     fs::create_dir_all(&parent)
         .with_context(|| format!("create the directory {}", parent.display()))?;
-    fs::write(&staging, contents).with_context(|| format!("write {}", staging.display()))?;
+    if let Err(error) = write(&staging) {
+        let _ = fs::remove_file(&staging);
+        return Err(anyhow::Error::new(error)
+            .context(format!("write {}", staging.display()))
+            .into());
+    }
 
     let moved = fs::rename(&staging, destination)
         .with_context(|| format!("move the finished file to {}", destination.display()));

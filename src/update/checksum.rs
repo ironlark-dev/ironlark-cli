@@ -14,7 +14,7 @@ pub enum Fault {
 /// Whether `bytes` are the `file` that `listing`, in `b3sum` format, names.
 pub fn verified(listing: &str, file: &str, bytes: &[u8]) -> Result<(), Fault> {
     let expected = listed(listing, file).ok_or_else(|| Fault::Unlisted(file.to_string()))?;
-    let found = blake3::hash(bytes).to_hex().to_string();
+    let found = ironlark_mod_files::ContentHash::of(bytes).to_string();
     if found.eq_ignore_ascii_case(expected) {
         return Ok(());
     }

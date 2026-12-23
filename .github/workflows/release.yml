@@ -41,9 +41,9 @@ jobs:
       - name: Format
         run: cargo fmt --check
       - name: Test
-        run: cargo test --locked -- --include-ignored
+        run: cargo test --locked --workspace -- --include-ignored
       - name: Lint
-        run: cargo clippy --locked --all-targets -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
   build:
     name: Build
     needs: verify

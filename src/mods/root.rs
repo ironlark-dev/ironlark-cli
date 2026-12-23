@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use super::{ModError, ModId, Name};
+use super::{ModError, ModFolder, ModId, Name};
 
 pub const MANIFEST: &str = "mod.toml";
 
@@ -12,13 +12,7 @@ pub struct ModRoot {
 
 impl ModRoot {
     pub fn find(start: &Path) -> Result<Self, ModError> {
-        let dir = start
-            .ancestors()
-            .find(|dir| dir.join(MANIFEST).is_file())
-            .ok_or_else(|| ModError::NoManifest {
-                from: start.to_path_buf(),
-            })?
-            .to_path_buf();
+        let dir = ModFolder::holding_manifest(start)?;
         let id = id_of(&dir)?;
         Ok(Self { dir, id })
     }

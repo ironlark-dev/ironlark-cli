@@ -45,8 +45,8 @@ jobs:
           printf '%s\n' "${changed}"
           touched() { printf '%s\n' "${changed}" | grep -qE "$1" && echo true || echo false; }
           {
-            echo "code=$(touched '^(src/|tests/|proto/|image/|\.cargo/|build\.rs$|Cargo\.(toml|lock)$|mise\.toml$|\.github/workflows/(ci|build)\.yml$)')"
-            echo "dependencies=$(touched '^(Cargo\.(toml|lock)|deny\.toml|mise\.toml|\.github/workflows/ci\.yml)$')"
+            echo "code=$(touched '^(src/|tests/|mod-files/|mod-fetch/|proto/|image/|\.cargo/|build\.rs$|Cargo\.(toml|lock)$|mise\.toml$|\.github/workflows/(ci|build)\.yml$)')"
+            echo "dependencies=$(touched '^(Cargo\.(toml|lock)|mod-(files|fetch)/Cargo\.toml|deny\.toml|mise\.toml|\.github/workflows/ci\.yml)$')"
           } >> "${GITHUB_OUTPUT}"
   dependencies:
     name: Dependencies
@@ -99,7 +99,7 @@ jobs:
           rustup toolchain install 1.100.1 --profile minimal --component clippy,rustfmt
           rustup default 1.100.1
           rustup target add wasm32-wasip2
-      - run: cargo test --locked -- --include-ignored
+      - run: cargo test --locked --workspace -- --include-ignored
   lint:
     name: Lint
     needs: format
@@ -114,7 +114,22 @@ jobs:
         run: |
           rustup toolchain install 1.100.1 --profile minimal --component clippy
           rustup default 1.100.1
-      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+  windows-locks:
+    name: File locks on Windows
+    needs: format
+    runs-on: windows-2025
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup default 1.100.1
+      - run: cargo test --locked -p ironlark-mod-fetch
   msrv:
     name: Minimum Rust
     needs: format
@@ -127,9 +142,9 @@ jobs:
           persist-credentials: false
       - name: Toolchain
         run: |
-          rustup toolchain install 1.88.0 --profile minimal
-          rustup default 1.88.0
-      - run: cargo check --locked
+          rustup toolchain install 1.89.0 --profile minimal
+          rustup default 1.89.0
+      - run: cargo check --locked --workspace
   build:
     name: Build
     needs: format
@@ -171,7 +186,7 @@ jobs:
   checks:
     name: Checks
     if: always()
-    needs: [validate, changes, dependencies, format, test, lint, msrv, build, image]
+    needs: [validate, changes, dependencies, format, test, lint, windows-locks, msrv, build, image]
     runs-on: ubuntu-24.04
     permissions: {}
     steps:

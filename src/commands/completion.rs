@@ -102,20 +102,66 @@ mod tests {
             .map(Into::into)
             .collect();
         let index = args.len() - 1;
-        clap_complete::engine::complete(&mut help::command(), args, index, None)
-            .map(|found| {
-                found
-                    .into_iter()
-                    .map(|candidate| candidate.get_value().to_string_lossy().into_owned())
-                    .collect()
-            })
-            .unwrap_or_default()
+        match clap_complete::engine::complete(&mut help::command(), args, index, None) {
+            Ok(found) => found
+                .into_iter()
+                .map(|candidate| candidate.get_value().to_string_lossy().into_owned())
+                .collect(),
+            Err(error) => panic!("the completion engine failed on {line:?}: {error}"),
+        }
     }
 
     #[test]
     fn commands_complete_at_every_depth() {
         assert!(candidates("mo").contains(&"mod".to_string()));
-        for command in ["create", "build", "check"] {
+        for noun in ["account", "author", "token", "upload"] {
+            assert!(candidates("").contains(&noun.to_string()), "{noun}");
+        }
+        for command in [
+            "signin",
+            "signout",
+            "show",
+            "state-age",
+            "allow-content-kind",
+            "block-content-kind",
+        ] {
+            assert!(
+                candidates("account ").contains(&command.to_string()),
+                "{command}"
+            );
+        }
+        assert!(candidates("author ").contains(&"create".to_string()));
+        assert!(candidates("upload ").contains(&"cancel".to_string()));
+        assert!(candidates("mod cache ").contains(&"clear".to_string()));
+        let args: Vec<std::ffi::OsString> = [BIN, "mod", "fetch", "mirren:echo", "--content", ""]
+            .map(Into::into)
+            .to_vec();
+        let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let folders =
+            match clap_complete::engine::complete(&mut help::command(), args, 5, Some(here)) {
+                Ok(found) => found,
+                Err(error) => panic!("the completion engine failed on --content: {error}"),
+            };
+        assert!(
+            folders.iter().any(|folder| folder.get_value() == "src/"),
+            "a folder for --content"
+        );
+        for command in ["create", "list", "delete"] {
+            assert!(
+                candidates("token ").contains(&command.to_string()),
+                "{command}"
+            );
+        }
+        for command in [
+            "create",
+            "build",
+            "check",
+            "publish",
+            "fetch",
+            "offer",
+            "stop-offering",
+            "cache",
+        ] {
             assert!(
                 candidates("mod ").contains(&command.to_string()),
                 "{command}"

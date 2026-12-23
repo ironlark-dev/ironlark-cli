@@ -4,6 +4,14 @@ release_commits = "^(feat|fix)[(:!]"
 git_release_enable = false
 
 [[package]]
+name = "ironlark-mod-files"
+release = false
+
+[[package]]
+name = "ironlark-mod-fetch"
+release = false
+
+[[package]]
 name = "ironlark-cli"
 changelog_path = "./CHANGELOG.md"
 git_tag_name = "v{{ version }}"
