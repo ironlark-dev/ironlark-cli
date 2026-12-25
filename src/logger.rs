@@ -1,10 +1,17 @@
 use std::io::{self, IsTerminal};
 
-use tracing_subscriber::{EnvFilter, fmt, layer::SubscriberExt, util::SubscriberInitExt};
+use tracing::{Level, Metadata};
+use tracing_subscriber::filter::filter_fn;
+use tracing_subscriber::{
+    EnvFilter, Layer as _, fmt, layer::SubscriberExt, util::SubscriberInitExt,
+};
 
 use crate::error::{Refusal, Result};
 
 const DEFAULT_FILTER: &str = "warn";
+
+/// At trace level these crates write requests and answers byte for byte, credentials included.
+const RAW_AT_TRACE: [&str; 2] = ["ureq", "ureq_proto"];
 
 pub mod target {
     pub const CLI: &str = "ironlark::cli";
@@ -63,10 +70,21 @@ pub fn init(verbosity: Verbosity, configured: Option<&str>) -> Result<()> {
                 .without_time()
                 .with_target(detailed)
                 .with_file(detailed)
-                .with_line_number(detailed),
+                .with_line_number(detailed)
+                .with_filter(filter_fn(carries_no_secret)),
         )
         .try_init()
         .map_err(|error| anyhow::anyhow!("start the diagnostic channel: {error}").into())
+}
+
+fn carries_no_secret(metadata: &Metadata<'_>) -> bool {
+    *metadata.level() <= Level::INFO
+        || !RAW_AT_TRACE.iter().any(|name| {
+            metadata
+                .target()
+                .strip_prefix(name)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with("::"))
+        })
 }
 
 fn resolve_filter(configured: Option<&str>) -> Result<EnvFilter> {

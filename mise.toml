@@ -48,11 +48,11 @@ run = "cargo deny --locked check"
 
 [tasks.lint]
 description = "Run clippy lints"
-run = "cargo clippy --locked --all-targets -- -D warnings"
+run = "cargo clippy --locked --workspace --all-targets -- -D warnings"
 
 [tasks.test]
 description = "Run tests"
-run = "cargo test --locked"
+run = "cargo test --locked --workspace"
 
 [tasks.fmt]
 description = "Format Rust code"

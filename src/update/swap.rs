@@ -153,8 +153,7 @@ fn older_than(path: &Path, age: Duration) -> bool {
 fn unique(prefix: &str) -> String {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_nanos())
-        .unwrap_or_default();
+        .map_or(0, |elapsed| elapsed.as_nanos());
     format!("{prefix}{}-{nanos}", std::process::id())
 }
 
@@ -172,6 +171,10 @@ fn make_executable(_path: &Path) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Set in the child that `alone` starts, where the test runs its body.
+    #[cfg(unix)]
+    const ALONE: &str = "IRONLARK_CLI_TEST_ALONE";
 
     fn scratch() -> tempfile::TempDir {
         match tempfile::TempDir::new() {
@@ -193,7 +196,48 @@ mod tests {
     }
 
     fn contents(path: &Path) -> Vec<u8> {
-        fs::read(path).unwrap_or_default()
+        match fs::read(path) {
+            Ok(bytes) => bytes,
+            Err(error) => panic!("could not read {}: {error}", path.display()),
+        }
+    }
+
+    fn left_in(dir: &Path) -> usize {
+        match fs::read_dir(dir) {
+            Ok(entries) => entries.count(),
+            Err(error) => panic!("could not list {}: {error}", dir.display()),
+        }
+    }
+
+    /// Runs `test` alone in a child of this test binary: a process forked by another test keeps every file open for
+    /// writing here open until it starts its own program, and Linux refuses to start a file held open for writing.
+    #[cfg(unix)]
+    fn alone(test: &str, body: impl FnOnce()) {
+        if std::env::var_os(ALONE).is_some() {
+            body();
+            return;
+        }
+        let Some((_, module)) = module_path!().split_once("::") else {
+            panic!("no module path under the crate: {}", module_path!());
+        };
+        let binary = match std::env::current_exe() {
+            Ok(binary) => binary,
+            Err(error) => panic!("no test binary: {error}"),
+        };
+        let output = match Command::new(binary)
+            .args([format!("{module}::{test}").as_str(), "--exact"])
+            .env(ALONE, "1")
+            .output()
+        {
+            Ok(output) => output,
+            Err(error) => panic!("the test binary did not start: {error}"),
+        };
+        let printed = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            output.status.success() && printed.contains(" 1 passed;"),
+            "{printed}{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
     }
 
     #[test]
@@ -201,49 +245,49 @@ mod tests {
         let dir = scratch();
         let exe = install(dir.path(), "exit 0");
         assert!(fit(&exe).is_ok());
-        let left = fs::read_dir(dir.path())
-            .map(Iterator::count)
-            .unwrap_or_default();
-        assert_eq!(left, 1);
+        assert_eq!(left_in(dir.path()), 1);
     }
 
     #[cfg(unix)]
     #[test]
     fn a_build_that_starts_takes_the_place_and_nothing_is_left_behind() {
-        let dir = scratch();
-        let exe = install(dir.path(), "exit 1");
-        let new = script("echo ironlark-cli 2.0.0");
-        let swap = Swap {
-            exe: &exe,
-            binary: &new,
-            version: "2.0.0",
-        };
-        assert!(swap.run().is_ok());
-        assert_eq!(contents(&exe), new);
-        let left = fs::read_dir(dir.path())
-            .map(Iterator::count)
-            .unwrap_or_default();
-        assert_eq!(left, 1);
+        alone(
+            "a_build_that_starts_takes_the_place_and_nothing_is_left_behind",
+            || {
+                let dir = scratch();
+                let exe = install(dir.path(), "exit 1");
+                let new = script("echo ironlark-cli 2.0.0");
+                let swap = Swap {
+                    exe: &exe,
+                    binary: &new,
+                    version: "2.0.0",
+                };
+                let ran = swap.run();
+                assert!(ran.is_ok(), "{ran:?}");
+                assert_eq!(contents(&exe), new);
+                assert_eq!(left_in(dir.path()), 1);
+            },
+        );
     }
 
     #[cfg(unix)]
     #[test]
     fn a_build_that_does_not_answer_puts_the_old_one_back() {
-        let dir = scratch();
-        let exe = install(dir.path(), "echo ironlark-cli 1.0.0");
-        let before = contents(&exe);
-        let new = script("echo ironlark-cli 1.9.9");
-        let swap = Swap {
-            exe: &exe,
-            binary: &new,
-            version: "2.0.0",
-        };
-        assert!(matches!(swap.run(), Err(Fault::DoesNotStart { .. })));
-        assert_eq!(contents(&exe), before);
-        let left = fs::read_dir(dir.path())
-            .map(Iterator::count)
-            .unwrap_or_default();
-        assert_eq!(left, 1);
+        alone("a_build_that_does_not_answer_puts_the_old_one_back", || {
+            let dir = scratch();
+            let old = "echo ironlark-cli 1.0.0";
+            let exe = install(dir.path(), old);
+            let new = script("echo ironlark-cli 1.9.9");
+            let swap = Swap {
+                exe: &exe,
+                binary: &new,
+                version: "2.0.0",
+            };
+            let ran = swap.run();
+            assert!(matches!(ran, Err(Fault::DoesNotStart { .. })), "{ran:?}");
+            assert_eq!(contents(&exe), script(old));
+            assert_eq!(left_in(dir.path()), 1);
+        });
     }
 
     #[test]

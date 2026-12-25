@@ -1,0 +1,23 @@
+[package]
+name = "ironlark-mod-files"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "The files of a published Ironlark mod: paths, the file list and the accepted kinds"
+license = "Apache-2.0"
+repository = "https://github.com/ironlark-dev/ironlark-cli"
+publish = false
+
+[dependencies]
+blake3 = { version = "1.8.6", default-features = false, features = ["std"] }
+thiserror = "2"
+serde = { version = "1", features = ["derive"], optional = true }
+
+[dev-dependencies]
+serde_json = "1"
+
+[lints.clippy]
+pedantic = { level = "deny", priority = -1 }
+nursery = { level = "deny", priority = -1 }
+cargo = { level = "deny", priority = -1 }
+multiple_crate_versions = "allow"

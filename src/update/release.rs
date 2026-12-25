@@ -2,6 +2,8 @@ use std::time::Duration;
 
 use semver::Version;
 
+use crate::http::{self, Redirects};
+
 const REPOSITORY: &str = "https://github.com/ironlark-dev/ironlark-cli";
 const TARGET: &str = env!("IRONLARK_CLI_TARGET");
 pub const RUNNING: &str = env!("CARGO_PKG_VERSION");
@@ -26,12 +28,8 @@ pub struct Release {
 
 impl Release {
     pub fn latest(timeout: Duration) -> Result<Self, Fault> {
-        let response = agent(timeout)
+        let response = http::agent(timeout, Redirects::None)
             .get(format!("{REPOSITORY}/releases/latest"))
-            .config()
-            .max_redirects(0)
-            .http_status_as_error(false)
-            .build()
             .call()?;
         let location = response
             .headers()
@@ -69,18 +67,13 @@ impl Release {
     }
 }
 
-fn agent(timeout: Duration) -> ureq::Agent {
-    ureq::Agent::config_builder()
-        .timeout_global(Some(timeout))
-        .user_agent(format!("ironlark-cli/{RUNNING}"))
-        .build()
-        .new_agent()
-}
-
 fn fetch(url: &str, limit: u64, timeout: Duration) -> Result<Vec<u8>, Fault> {
-    Ok(agent(timeout)
-        .get(url)
-        .call()?
+    let mut response = http::agent(timeout, Redirects::Follow).get(url).call()?;
+    let status = response.status();
+    if !status.is_success() {
+        return Err(Fault::Network(ureq::Error::StatusCode(status.as_u16())));
+    }
+    Ok(response
         .body_mut()
         .with_config()
         .limit(limit)

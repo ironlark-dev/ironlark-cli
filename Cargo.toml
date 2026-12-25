@@ -2,11 +2,14 @@
 name = "ironlark-cli"
 version = "0.1.2"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.89"
 description = "The Ironlark command-line tool"
 license = "Apache-2.0"
 repository = "https://github.com/ironlark-dev/ironlark-cli"
 publish = false
+
+[workspace]
+members = ["mod-files", "mod-fetch"]
 
 [dependencies]
 anyhow = "1.0.105"
@@ -17,6 +20,8 @@ clap_mangen = "0.3.4"
 # The editor and password prompts would pull in tempfile and zeroize.
 dialoguer = { version = "0.12.0", default-features = false }
 dirs = "7.0.0"
+ironlark-mod-fetch = { version = "0.1.0", path = "mod-fetch" }
+ironlark-mod-files = { version = "0.1.0", path = "mod-files", features = ["serde"] }
 protox = "0.10.0"
 roff = "1.1.1"
 semver = "1.0.28"
@@ -28,6 +33,9 @@ toml_edit = "0.25.21"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 ureq = { version = "3.5.2", default-features = false, features = ["rustls"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2.191"
 
 [dev-dependencies]
 tempfile = "3.27.0"

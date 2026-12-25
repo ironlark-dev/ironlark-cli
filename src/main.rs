@@ -1,3 +1,4 @@
+mod authors;
 mod cli;
 mod codegen;
 mod commands;
@@ -5,13 +6,18 @@ mod config;
 mod error;
 mod files;
 mod help;
+mod http;
+mod identity;
 mod language;
 mod logger;
 mod mods;
 mod output;
+mod platform;
 mod prompt;
 mod protocol;
 mod run;
+mod signin;
+mod sizes;
 mod update;
 
 use std::process::ExitCode;

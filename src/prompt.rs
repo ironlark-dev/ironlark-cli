@@ -1,29 +1,58 @@
 use std::io::{self, IsTerminal};
 
 use dialoguer::console::{Style, Term, style};
-use dialoguer::theme::ColorfulTheme;
+use dialoguer::theme::{ColorfulTheme, Theme as _};
 use dialoguer::{Confirm, Input, Select};
 
 use crate::error::{Error, Refusal, Result};
 
+mod hidden;
+
+/// Whether the person lets the tool ask questions: `--no-input` refuses them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Questions {
+    Allowed,
+    Refused,
+}
+
+/// Where a question goes, or why none can be asked here.
+enum Asking {
+    At(Term),
+    Refused,
+    NoTerminal,
+}
+
 pub struct Prompt {
-    term: Option<Term>,
+    asking: Asking,
 }
 
 impl Prompt {
-    pub fn new(refused: bool) -> Self {
-        let asking = !refused && io::stdin().is_terminal() && io::stderr().is_terminal();
-        Self {
-            term: asking.then(Term::stderr),
-        }
+    pub fn new(questions: Questions) -> Self {
+        let asking = match questions {
+            Questions::Refused => Asking::Refused,
+            Questions::Allowed if io::stdin().is_terminal() && io::stderr().is_terminal() => {
+                Asking::At(Term::stderr())
+            }
+            Questions::Allowed => Asking::NoTerminal,
+        };
+        Self { asking }
     }
 
     pub const fn is_asking(&self) -> bool {
-        self.term.is_some()
+        matches!(self.asking, Asking::At(_))
+    }
+
+    /// Why no question can be asked here, in the person's words; none when one can.
+    pub const fn why_not(&self) -> Option<&'static str> {
+        match self.asking {
+            Asking::At(_) => None,
+            Asking::Refused => Some("`--no-input` was given"),
+            Asking::NoTerminal => Some("there is no terminal to answer at"),
+        }
     }
 
     pub fn heading(&self, text: &str) {
-        if let Some(term) = &self.term {
+        if let Asking::At(term) = &self.asking {
             let _ = term.write_line("");
             let _ = term.write_line(&format!("  {}", style(text).bold()));
             let _ = term.write_line("");
@@ -31,7 +60,7 @@ impl Prompt {
     }
 
     pub fn note(&self, text: &str) {
-        if let Some(term) = &self.term {
+        if let Asking::At(term) = &self.asking {
             let line = if text.is_empty() {
                 String::new()
             } else {
@@ -79,10 +108,34 @@ impl Prompt {
             .ok_or_else(cancelled)
     }
 
+    /// Nothing typed is shown; an empty answer asks again.
+    pub fn secret(&self, question: &str) -> Result<String> {
+        let term = self.term()?;
+        let theme = theme();
+        let mut asking = String::new();
+        let mut answered = String::new();
+        theme
+            .format_input_prompt(&mut asking, question, None)
+            .and_then(|()| theme.format_input_prompt_selection(&mut answered, question, "hidden"))
+            .map_err(|_| Error::Internal(anyhow::anyhow!("draw the question {question:?}")))?;
+        loop {
+            term.write_str(&asking).map_err(from_terminal)?;
+            let typed = hidden::read_line(term).map_err(from_terminal)?;
+            term.clear_last_lines(1).map_err(from_terminal)?;
+            if !typed.is_empty() {
+                term.write_line(&answered).map_err(from_terminal)?;
+                return Ok(typed);
+            }
+        }
+    }
+
     fn term(&self) -> Result<&Term> {
-        self.term
-            .as_ref()
-            .ok_or_else(|| Error::Internal(anyhow::anyhow!("asked a question with nobody to ask")))
+        match &self.asking {
+            Asking::At(term) => Ok(term),
+            Asking::Refused | Asking::NoTerminal => Err(Error::Internal(anyhow::anyhow!(
+                "asked a question with nobody to ask"
+            ))),
+        }
     }
 }
 
@@ -98,6 +151,10 @@ fn theme() -> ColorfulTheme {
 
 fn cancelled() -> Error {
     Refusal::new("cancelled").into()
+}
+
+fn from_terminal(error: io::Error) -> Error {
+    from_dialoguer(dialoguer::Error::IO(error))
 }
 
 fn from_dialoguer(error: dialoguer::Error) -> Error {

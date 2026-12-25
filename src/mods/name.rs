@@ -1,53 +1,44 @@
 use std::fmt;
 use std::str::FromStr;
 
+use ironlark_mod_files::{NamePart, NameRefusal};
+
 use super::ModError;
 
-/// Uppercase is refused, not folded, so two directories never become one id.
+/// A mod's name or an author's handle, by the game's name-part rule; uppercase is refused, not folded, so two
+/// directories never become one id.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Name(String);
+pub struct Name(NamePart);
 
 impl Name {
     pub fn parse(text: &str) -> Result<Self, ModError> {
-        let refuse = |reason| ModError::MalformedName {
-            text: text.to_string(),
-            reason,
-        };
-
-        let mut characters = text.chars();
-        let Some(first) = characters.next() else {
-            return Err(refuse("a name cannot be empty"));
-        };
-        if !text.is_ascii() {
-            return Err(refuse("a name is ASCII"));
-        }
-        if text.chars().any(|character| character.is_ascii_uppercase()) {
-            return Err(refuse("a name is lowercase"));
-        }
-        if !first.is_ascii_alphanumeric() {
-            return Err(refuse("a name starts with a letter or a digit"));
-        }
-        if !characters.all(|character| character.is_ascii_alphanumeric() || character == '-') {
-            return Err(refuse("a name is letters, digits and `-` after the first"));
-        }
-        if text.ends_with('-') {
-            return Err(refuse("a name cannot end with `-`"));
-        }
-        if text.contains("--") {
-            return Err(refuse("a name cannot hold `--`"));
-        }
-
-        Ok(Self(text.to_string()))
+        NamePart::parse(text).map(Self).map_err(|refusal| {
+            let reason = match refusal {
+                NameRefusal::Empty { .. } => "a name cannot be empty",
+                NameRefusal::OutsideAscii { .. } => "a name is ASCII",
+                NameRefusal::Uppercase { .. } => "a name is lowercase",
+                NameRefusal::Start { .. } => "a name starts with a letter or a digit",
+                NameRefusal::Character { .. } => {
+                    "a name is letters, digits and `-` after the first"
+                }
+                NameRefusal::End { .. } => "a name cannot end with `-`",
+                NameRefusal::DoubleHyphen { .. } => "a name cannot hold `--`",
+            };
+            ModError::MalformedName {
+                text: text.to_string(),
+                reason,
+            }
+        })
     }
 
     pub fn as_str(&self) -> &str {
-        &self.0
+        self.0.as_str()
     }
 }
 
 impl fmt::Display for Name {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
+        self.0.fmt(f)
     }
 }
 

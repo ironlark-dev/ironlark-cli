@@ -10,7 +10,7 @@ use crate::files::File;
 use crate::mods::{INITIAL_VERSION, ModId, Realm, Realms};
 
 const SDK_CRATE: &str = "ironlark";
-const SDK_VERSION: &str = "0.2";
+const SDK_VERSION: &str = "0.3";
 
 /// The SDK's toolchain floor, so resolution refuses a dependency that moved past it.
 const SDK_RUST_VERSION: &str = "1.85";
@@ -114,20 +114,6 @@ fn crate_name(realm: Realm, mod_id: &ModId) -> String {
     format!("{}-{}", mod_id.name(), realm.as_str())
 }
 
-const fn realm_trait(realm: Realm) -> &'static str {
-    match realm {
-        Realm::Server => "ServerMod",
-        Realm::Client => "ClientMod",
-    }
-}
-
-const fn export_macro(realm: Realm) -> &'static str {
-    match realm {
-        Realm::Server => "export_server",
-        Realm::Client => "export_client",
-    }
-}
-
 fn half_source(realm: Realm, mod_id: &ModId) -> Result<String> {
     let purpose = match realm {
         Realm::Server => seeds::SERVER_PURPOSE,
@@ -138,8 +124,6 @@ fn half_source(realm: Realm, mod_id: &ModId) -> Result<String> {
         &[
             ("PURPOSE", purpose),
             ("REALM", realm.as_str()),
-            ("TRAIT", realm_trait(realm)),
-            ("EXPORT", export_macro(realm)),
             ("MOD_ID", &mod_id.to_string()),
             ("SDK_CRATE", SDK_CRATE),
         ],
@@ -300,31 +284,13 @@ mod tests {
     }
 
     #[test]
-    fn each_half_implements_its_realm_and_hands_itself_to_the_host() {
+    fn each_half_names_its_hooks_with_the_line_of_its_realm() {
         let files = written(Realms::Both);
-
-        let server = contents(&files, "server/src/lib.rs");
-        assert!(server.contains("impl ServerMod for Mod"), "{server}");
-        assert!(
-            server.contains("ironlark::export_server!(Mod);"),
-            "{server}"
-        );
-
-        let client = contents(&files, "client/src/lib.rs");
-        assert!(client.contains("impl ClientMod for Mod"), "{client}");
-        assert!(
-            client.contains("ironlark::export_client!(Mod);"),
-            "{client}"
-        );
-
-        for (realm, source) in [("server", &server), ("client", &client)] {
+        for realm in ["server", "client"] {
+            let source = contents(&files, &format!("{realm}/src/lib.rs"));
             assert!(
-                source.contains(r#"#[ironlark::hooks("../mod.toml")]"#),
-                "the {realm} half does not read the manifest"
-            );
-            assert!(
-                source.contains(&format!("use ironlark::{realm}::prelude::*;")),
-                "the {realm} half does not take its own prelude"
+                source.contains(&format!("ironlark::{realm}::hooks!(init);")),
+                "{source}"
             );
         }
     }

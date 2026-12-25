@@ -2,9 +2,10 @@ use std::path::{Path, PathBuf};
 
 use crate::cli::Cli;
 use crate::config::{self, Config};
-use crate::error::Result;
+use crate::error::{Refusal, Result};
 use crate::logger;
-use crate::prompt::Prompt;
+use crate::platform::Address;
+use crate::prompt::{Prompt, Questions};
 
 pub struct Run {
     config: Config,
@@ -28,7 +29,11 @@ impl Run {
         Ok(Self {
             config,
             config_source,
-            prompt: Prompt::new(cli.no_input),
+            prompt: Prompt::new(if cli.no_input {
+                Questions::Refused
+            } else {
+                Questions::Allowed
+            }),
         })
     }
 
@@ -48,6 +53,15 @@ impl Run {
 
     pub fn config_source(&self) -> Option<&Path> {
         self.config_source.as_deref()
+    }
+
+    pub fn platform_address(&self) -> Result<Address> {
+        let place = self.config_place("platform");
+        let Some(text) = self.config.platform.as_deref() else {
+            return Err(Refusal::new(format!("no platform to talk to: set {place}")).into());
+        };
+        Address::parse(text)
+            .map_err(|reason| Refusal::new(format!("{place} is not usable: {reason}")).into())
     }
 
     pub fn config_place(&self, key: &str) -> String {
