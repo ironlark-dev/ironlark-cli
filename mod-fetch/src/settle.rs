@@ -1,6 +1,8 @@
 use std::fs::{self, File};
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+use ironlark_mod_files::ListedFile;
 
 use crate::blob::HashedFile;
 use crate::buffer::BUFFER_BYTES;
@@ -144,17 +146,49 @@ impl ContentFolder {
         let mut buffer = vec![0; BUFFER_BYTES];
         FileSyncs::around(list.files().len() + folders.len(), |syncs| {
             for file in list.files() {
-                let laid = Self::laid_path(new, file);
-                let mut opened = File::open(&laid).map_err(FetchError::io(&laid))?;
-                let hashed = HashedFile::of(&mut opened, &laid, &mut buffer, &Stop::new())?;
-                if hashed.hash != file.hash || hashed.size != file.size {
+                if !Self::proven_laid_file(Self::laid_path(new, file), file, &mut buffer, syncs)? {
                     return Ok(false);
                 }
-                syncs.open_file(opened, laid)?;
             }
             folders.iter().try_for_each(|folder| syncs.folder(folder))?;
             Ok(true)
         })
+    }
+
+    /// A read-only file is a link to data that is safe on the disk, and Windows gives no write access to it.
+    fn proven_laid_file(
+        laid: PathBuf,
+        file: &ListedFile,
+        buffer: &mut [u8],
+        syncs: &FileSyncs,
+    ) -> Result<bool, FetchError> {
+        let mut opened = match DurablePath::new(&laid).open_to_sync() {
+            Ok(opened) => opened,
+            Err(FetchError::Io { path, cause }) if cause.kind() == ErrorKind::PermissionDenied => {
+                let mut opened = File::open(&laid).map_err(FetchError::io(&laid))?;
+                let metadata = opened.metadata().map_err(FetchError::io(&laid))?;
+                if !metadata.permissions().readonly() {
+                    return Err(FetchError::Io { path, cause });
+                }
+                return Self::holds(&mut opened, &laid, file, buffer);
+            }
+            Err(error) => return Err(error),
+        };
+        if !Self::holds(&mut opened, &laid, file, buffer)? {
+            return Ok(false);
+        }
+        syncs.open_file(opened, laid)?;
+        Ok(true)
+    }
+
+    fn holds(
+        opened: &mut File,
+        laid: &Path,
+        file: &ListedFile,
+        buffer: &mut [u8],
+    ) -> Result<bool, FetchError> {
+        let hashed = HashedFile::of(opened, laid, buffer, &Stop::new())?;
+        Ok(hashed.hash == file.hash && hashed.size == file.size)
     }
 
     /// Removes `placing/<author>/<name>/`, and the author's folder and `placing/` once they hold nothing.

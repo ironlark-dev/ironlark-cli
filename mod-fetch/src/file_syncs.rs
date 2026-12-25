@@ -22,11 +22,8 @@ impl Handed {
         match self {
             Self::Open { file, path } => DurablePath::new(&path).sync_file(&file),
             Self::File(path) => {
-                let file = File::options()
-                    .write(true)
-                    .open(&path)
-                    .map_err(FetchError::io(&path))?;
-                DurablePath::new(&path).sync_file(&file)
+                let durable = DurablePath::new(&path);
+                durable.sync_file(&durable.open_to_sync()?)
             }
             Self::Folder(path) => DurablePath::new(&path).sync_as_folder(),
         }

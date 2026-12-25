@@ -27,6 +27,15 @@ impl<'a> DurablePath<'a> {
         self.sync_folder()
     }
 
+    /// Opens this path's file for `sync_file`, which must have write access on Windows.
+    pub fn open_to_sync(&self) -> Result<File, FetchError> {
+        File::options()
+            .read(true)
+            .write(cfg!(windows))
+            .open(self.path)
+            .map_err(FetchError::io(self.path))
+    }
+
     /// Syncs the data of this path's open file.
     pub fn sync_file(&self, file: &File) -> Result<(), FetchError> {
         file.sync_data().map_err(FetchError::io(self.path))?;
