@@ -2,6 +2,8 @@
 git_only = true
 release_commits = "^(feat|fix)[(:!]"
 git_release_enable = false
+# With `git_only`, the tool reads the last tag of each crate. Thus each crate has its own tag pattern.
+git_tag_name = "{{ package }}-v{{ version }}"
 
 [[package]]
 name = "ironlark-mod-files"
