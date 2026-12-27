@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.3](https://github.com/ironlark-dev/ironlark-cli/compare/v0.1.2...v0.1.3) - 2026-12-25
+
+### Added
+
+- an account, author tokens, publish and upload to the platform, and fetch into a mod folder through a cache
+- a new mod names its hooks in its code, for ironlark 0.3
+
+### Fixed
+
+- the options schema is the one of ironlark 0.3.0
+
+### Other
+
+- give each crate its own release tag pattern
+
 ## [0.1.2](https://github.com/ironlark-dev/ironlark-cli/compare/v0.1.1...v0.1.2) - 2026-11-28
 
 ### Added
