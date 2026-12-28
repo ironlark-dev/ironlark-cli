@@ -56,12 +56,14 @@ impl Run {
     }
 
     pub fn platform_address(&self) -> Result<Address> {
-        let place = self.config_place("platform");
-        let Some(text) = self.config.platform.as_deref() else {
-            return Err(Refusal::new(format!("no platform to talk to: set {place}")).into());
-        };
-        Address::parse(text)
-            .map_err(|reason| Refusal::new(format!("{place} is not usable: {reason}")).into())
+        Address::parse(self.config.platform_in_use()).map_err(|reason| {
+            Refusal::new(format!(
+                "{} is not usable: {reason}; write an address such as `{}`, or remove the key",
+                self.config_place("platform"),
+                config::BUILT_IN_PLATFORM
+            ))
+            .into()
+        })
     }
 
     pub fn config_place(&self, key: &str) -> String {

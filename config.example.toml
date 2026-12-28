@@ -1,7 +1,7 @@
 # Copy to <config dir>/ironlark/config.toml (~/.config, ~/Library/Application Support, %APPDATA%) or pass --config <path>; unknown keys are refused.
 
 # author = "username"                  # the author in a mod id `<author>:<mod>`; env IRONLARK_AUTHOR
-# platform = "https://example.invalid" # the platform `account`, `author` and `token` talk to; https, or http on loopback
+# platform = "http://127.0.0.1:8080"   # another platform than the built-in one that `config show` prints; https, or http on loopback
 
 [logging]
 # filter = "ironlark::cli=debug"  # diagnostic filter in RUST_LOG syntax; env IRONLARK_LOGGING__FILTER

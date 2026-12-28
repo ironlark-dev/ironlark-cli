@@ -13,6 +13,9 @@ use crate::files;
 const ENV_AUTHOR: &str = "IRONLARK_AUTHOR";
 const ENV_LOGGING_FILTER: &str = "IRONLARK_LOGGING__FILTER";
 
+/// The platform that the tool uses when the configuration names none.
+pub const BUILT_IN_PLATFORM: &str = "https://api.dev.ironlark.ywa.red";
+
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
@@ -23,6 +26,13 @@ pub struct Config {
     pub logging: Logging,
 
     pub update: Update,
+}
+
+impl Config {
+    /// The platform address in use: `platform` from the file, else the built-in one.
+    pub fn platform_in_use(&self) -> &str {
+        self.platform.as_deref().unwrap_or(BUILT_IN_PLATFORM)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

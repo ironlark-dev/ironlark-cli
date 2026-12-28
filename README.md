@@ -345,7 +345,8 @@ already so means it did.
 
 ## Sign in, author and tokens
 
-These commands talk to the platform named by `platform` in the configuration.
+These commands use the platform that the tool contains, or the platform that
+`platform` in the configuration names.
 
 ```sh
 ironlark-cli account signin
@@ -359,7 +360,7 @@ ironlark-cli account signout
 
 `account signin` says where the password will go, asks for the email and the
 password at a terminal, and keeps the session in `ironlark/signin.toml` under
-the platform's configuration directory, whatever `--config` names. On Linux and
+the system's configuration directory, whatever `--config` names. On Linux and
 macOS the file is readable by you alone, and a file other users can open is
 refused. Signing in again ends the session it replaces. `account signout` ends
 the session at the identity service, then removes it; when the identity service
@@ -495,16 +496,19 @@ Every `--help` ends with a link to the same command in the
 
 ## Configuration
 
-The configuration is `ironlark/config.toml` under the platform's configuration
+The configuration is `ironlark/config.toml` under the system's configuration
 directory: `~/.config` on Linux, `~/Library/Application Support` on macOS,
 `%APPDATA%` on Windows. `--config <path>` reads another file instead.
 [`config.example.toml`](config.example.toml) lists every key, and an unknown key
 is refused.
 
-`IRONLARK_AUTHOR` and `IRONLARK_LOGGING__FILTER` override their keys; `platform`
-has no variable. It is an `https` address, or `http` on this machine's loopback.
-`ironlark-cli config show` prints the configuration in use and the file it came
-from.
+A configuration file is not necessary: the tool contains the address of the
+platform. `platform` in the file can name a different platform, with an `https`
+address, or an `http` address on the loopback interface of this computer.
+`IRONLARK_AUTHOR` and `IRONLARK_LOGGING__FILTER` replace the values of their
+keys. No environment variable replaces `platform`. `ironlark-cli config show`
+shows the configuration that the tool uses and the file that it came from. When
+no file sets `platform`, `# built in` follows the platform address.
 
 ## Scripts and CI
 
