@@ -84,9 +84,7 @@ impl fmt::Debug for SendAddress {
 impl Address {
     /// Holds any address the tool sends to, the platform's or the store's, to the rule: https, or http on the loopback.
     pub fn reachable(text: &str) -> Result<Uri, &'static str> {
-        let uri: Uri = text
-            .parse()
-            .map_err(|_| "it is not an address such as `https://example.invalid`")?;
+        let uri: Uri = text.parse().map_err(|_| "it is not an address")?;
         let Some(host) = uri.host() else {
             return Err("it names no host");
         };

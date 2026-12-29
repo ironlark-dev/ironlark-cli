@@ -24,11 +24,11 @@ fn signing_in_without_a_terminal_is_refused_and_names_the_variable() {
 }
 
 #[test]
-fn a_command_without_a_platform_is_refused_naming_the_key() {
+fn a_configuration_without_a_platform_uses_the_built_in_one() {
     let output = Tool::without_platform().run(&["account", "show"]);
     assert_exit(&output, 1);
     assert!(
-        stderr(&output).contains("`platform` in "),
+        stderr(&output).starts_with("error: not signed in to https://"),
         "{}",
         stderr(&output)
     );
