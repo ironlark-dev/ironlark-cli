@@ -39,7 +39,7 @@ jobs:
         run: |
           rustup toolchain install 1.100.1 --profile minimal --target "${TARGET}"
           rustup default 1.100.1
-      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         if: matrix.os == 'linux'
         with:
           install_args: zig github:rust-cross/cargo-zigbuild
