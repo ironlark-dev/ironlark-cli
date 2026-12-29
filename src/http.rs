@@ -75,6 +75,8 @@ impl SpeedFloor {
 }
 
 fn configured() -> ureq::config::ConfigBuilder<ureq::typestate::AgentScope> {
+    #[expect(deprecated, reason = "ring compiles less C than aws-lc-rs")]
+    let _already_installed = rustls::crypto::ring::default_provider().install_default();
     ureq::Agent::config_builder()
         .user_agent(format!("ironlark-cli/{RUNNING}"))
         .http_status_as_error(false)
